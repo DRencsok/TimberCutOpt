@@ -380,3 +380,15 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 **Alternatives:** A CSS preprocessor such as Sass. Rejected: a build step for something custom properties already do, and they can change at a breakpoint without repeating rules.
 
 **Trade-off:** More tokens than a looser style would need, for example separate tokens for the ruler height and the control height, even though both are 44 px today.
+
+## 35. Plan cuts sends the solve at once; a health check only decides the waking message
+**Context:** The API runs on Render's free tier, which sleeps after about 15 minutes idle and takes 30–60 s to start again. While it starts, Render holds requests open instead of failing them. The user should see why the first plan is slow, but a warm server shouldn't be slowed down to find out.
+
+**Decision:** The page pings `/api/health/` once on load to start the server waking. On submit, the solve request is sent straight away, together with a second health check that has a 2 s timeout. If that check times out or isn't OK, `#state-waking` is shown. It is hidden again when the solve request comes back, whether it succeeded or failed. The health check never delays the solve.
+
+**Alternatives:**
+- Wait for the health check, then send the solve. Rejected: an extra round trip on every plan, even when the server is awake.
+- Show the waking message from a flag set by the ping on page load. Rejected: the server can go back to sleep while the page stays open, so the flag goes stale.
+- Show the waking message whenever the solve takes long. Rejected: a Thorough plan legitimately takes up to 10 s, so slow doesn't mean asleep.
+
+**Trade-off:** Two requests per plan instead of one. A slow but awake server can flash the waking message briefly.

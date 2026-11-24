@@ -2,9 +2,10 @@ import { API_URL } from "./config.js";
 
 console.log(`API URL: ${API_URL}`);
 
-// Wake up call
-fetch(`${API_URL}/api/health`).catch(() => {});
+// Wake up call *******************************************
+fetch(`${API_URL}/api/health/`).catch(() => {});
 
+// Constants **********************************************
 const MAX_ROWS = 50;
 const MAX_TICKED = 10;
 const MAX_STOCK_BOXES = 20;
@@ -14,11 +15,15 @@ const DEFAULT_KERF = 3;
 const STORAGE_KEY = "timbercut.cutlist";
 const RESULT_KEY = "timbercut.result";
 
+const FIELDS = ["label", "length", "quantity", "section"];
+const SOLVERS = ["greedy", "cp_sat"];
+
+// Page elements ******************************************
+// plan
 const docsLink = document.getElementById("api-docs-link");
 const cutList = document.getElementById("cut-list");
 const rowTemplate = document.getElementById("piece-row-template");
 const planButton = document.getElementById("plan-button");
-const emptyState = document.getElementById("state-empty");
 const stockLengthList = document.getElementById("stock-lengths");
 const stockTemplate = document.getElementById("stock-chip-template");
 const stockMessage = document.getElementById("stock-message");
@@ -29,7 +34,7 @@ const stateInvalid = document.getElementById("state-invalid");
 const stateInvalidList = document.getElementById("invalid-messages");
 const planForm = document.getElementById("plan-form");
 const kerfValue = document.getElementById("kerf-value");
-//result
+// result
 const results = document.getElementById("results");
 const planSections = document.getElementById("plan-sections");
 const planSectionTemplate = document.getElementById("plan-section-template");
@@ -40,6 +45,7 @@ const boardOffcutTemplate = document.getElementById("board-offcut-template");
 const stackUnderTemplate = document.getElementById("stack-under-template");
 const plan = document.getElementById("plan");
 const ruler = document.getElementById("ruler");
+const output = document.getElementById("output");
 // summary
 const totalBoards = document.getElementById("total-boards");
 const totalBought = document.getElementById("total-bought");
@@ -48,9 +54,11 @@ const totalWaste = document.getElementById("total-waste");
 const planHeadline = document.getElementById("plan-headline");
 const shoppingBody = document.getElementById("shopping-body");
 const shoppingRowTemplate = document.getElementById("shopping-row-template");
+// states
+const emptyState = document.getElementById("state-empty");
+const wakingState = document.getElementById("state-waking");
 
-const FIELDS = ["label", "length", "quantity", "section"];
-
+// Examples ***********************************************
 const pieceExamples = [
   { label: "wall stud", length: 1950, quantity: 16, section: "47x100 C24" },
   { label: "nogging", length: 550, quantity: 12, section: "47x100 C24" },
@@ -65,20 +73,22 @@ const stockExamples = [
 ];
 
 const EXAMPLE_SOLVER = "greedy";
-const SOLVERS = ["greedy", "cp_sat"];
 
-const actions = {
-  "add-piece": () => addRow(),
-  "remove-piece": (button) => removeRow(button.closest("[data-piece-row]")),
-  "load-example": () => loadExample(),
-  "add-stock": () => addChip(),
-};
+function loadExample() {
+  cutList.replaceChildren();
+  stockLengthList.replaceChildren();
+  planForm.elements.solver.value = EXAMPLE_SOLVER;
+  localStorage.removeItem(RESULT_KEY);
+  planSections.replaceChildren();
 
-kerfValue.textContent = DEFAULT_KERF;
-// A switch for the output on the right to not show an empty-state alert
-let showOutput = false;
-
-docsLink.href = `${API_URL}/api/docs/`;
+  for (const piece of pieceExamples) {
+    fillRow(addRow(false), piece);
+  }
+  for (const stock of stockExamples) {
+    fillStock(newChip(), stock);
+  }
+  syncStockControls();
+}
 
 // Counters ***********
 function rowCount() {
@@ -94,21 +104,12 @@ function tickedCount() {
     .length;
 }
 
-function syncRowControls() {
-  const count = rowCount();
-
-  document.querySelectorAll('[data-action="add-piece"]').forEach((button) => {
-    button.disabled = count >= MAX_ROWS;
-  });
-  syncPlanButton();
-}
-
 // Helpers *****************
 function cloneTemplate(template) {
   return template.content.firstElementChild.cloneNode(true);
 }
 
-// Pieces **************************************************
+// Cutting plan input: pieces *****************************
 function addRow(focus = true) {
   if (rowCount() >= MAX_ROWS) return;
 
@@ -129,14 +130,6 @@ function removeRow(row) {
   saveCutList();
 }
 
-document.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-action]");
-  if (!button) return;
-
-  actions[button.dataset.action]?.(button);
-});
-
-// Local storage **********************************
 function readRows() {
   return [...cutList.querySelectorAll("[data-piece-row]")].map((row) => {
     const piece = {};
@@ -145,6 +138,66 @@ function readRows() {
     }
     return piece;
   });
+}
+
+function fillRow(row, piece) {
+  for (const field of FIELDS) {
+    row.querySelector(`input[name="${field}"]`).value = piece[field] ?? "";
+  }
+}
+
+function rowsComplete() {
+  return [...cutList.querySelectorAll("input")].every(
+    (input) => input.value.trim() !== "",
+  );
+}
+
+function syncRowControls() {
+  const count = rowCount();
+
+  document.querySelectorAll('[data-action="add-piece"]').forEach((button) => {
+    button.disabled = count >= MAX_ROWS;
+  });
+  syncPlanButton();
+}
+
+// Cutting plan input: stock ******************************
+function showStockMessage(message) {
+  stockMessage.textContent = message;
+  stockMessage.hidden = false;
+}
+
+function addChip() {
+  if (tickedCount() >= MAX_TICKED || stockCount() >= MAX_STOCK_BOXES) return;
+
+  const existingLength = [
+    ...stockLengthList.querySelectorAll('input[name="stock_length"]'),
+  ].map((input) => Number(input.value));
+
+  const number = Number(chipLength.value);
+
+  if (!Number.isInteger(number) || number < 1 || number > MAX_STOCK_LENGTH) {
+    showStockMessage(
+      `Your stock needs to be a whole number in the range from 1 to ${MAX_STOCK_LENGTH} mm`,
+    );
+    return;
+  }
+  if (existingLength.includes(number)) {
+    showStockMessage(`${number} mm is already in the list.`);
+    return;
+  }
+
+  fillStock(newChip(), { length: number, checked: true });
+
+  syncStockControls();
+  chipLength.value = "";
+  chipLength.focus();
+}
+
+function newChip() {
+  const chip = cloneTemplate(stockTemplate);
+  stockLengthList.append(chip);
+  return chip;
 }
 
 function readStocks() {
@@ -158,12 +211,6 @@ function readStocks() {
   });
 }
 
-function fillRow(row, piece) {
-  for (const field of FIELDS) {
-    row.querySelector(`input[name="${field}"]`).value = piece[field] ?? "";
-  }
-}
-
 function fillStock(chip, values) {
   const input = chip.querySelector('input[name="stock_length"]');
   input.value = values["length"];
@@ -171,22 +218,53 @@ function fillStock(chip, values) {
   input.checked = values["checked"];
 }
 
-function loadExample() {
-  cutList.replaceChildren();
-  stockLengthList.replaceChildren();
-  planForm.elements.solver.value = EXAMPLE_SOLVER;
-  localStorage.removeItem(RESULT_KEY);
-  planSections.replaceChildren();
+function syncStockControls() {
+  const ticked = tickedCount();
+  const tickedFull = ticked >= MAX_TICKED;
+  const boxesFull = stockCount() >= MAX_STOCK_BOXES;
+  const canAdd = !tickedFull && !boxesFull;
 
-  for (const piece of pieceExamples) {
-    fillRow(addRow(false), piece);
+  chipLength.disabled = !canAdd;
+  addStockButton.disabled = !canAdd;
+
+  stockLengthList
+    .querySelectorAll('input[name="stock_length"]')
+    .forEach((input) => {
+      input.disabled = tickedFull && !input.checked;
+    });
+  syncPlanButton();
+
+  if (ticked < 1) {
+    showStockMessage("Tick at least one length");
+  } else if (tickedFull) {
+    showStockMessage(
+      `At most ${MAX_TICKED} lengths can be ticked. Untick one to choose another.`,
+    );
+  } else if (boxesFull) {
+    showStockMessage(`The list holds at most ${MAX_STOCK_BOXES} lengths.`);
+  } else {
+    stockMessage.hidden = true;
   }
-  for (const stock of stockExamples) {
-    fillStock(newChip(), stock);
-  }
-  syncStockControls();
+  saveCutList();
 }
 
+// Cutting plan input: plan button and validation *********
+function syncPlanButton() {
+  const rows = rowCount();
+  planButton.disabled = rows < 1 || tickedCount() < 1 || !rowsComplete();
+}
+
+function showInvalid(messages) {
+  const items = messages.map((message) => {
+    const li = document.createElement("li");
+    li.textContent = message;
+    return li;
+  });
+  stateInvalidList.replaceChildren(...items);
+  stateInvalid.hidden = messages.length === 0;
+}
+
+// Local storage **********************************
 function saveCutList() {
   try {
     localStorage.setItem(
@@ -246,147 +324,7 @@ function loadResult() {
   }
 }
 
-cutList.addEventListener("input", () => {
-  saveCutList();
-  syncPlanButton();
-});
-
-planForm.addEventListener("change", (event) => {
-  if (event.target.name === "solver") {
-    saveCutList();
-  }
-});
-
-const saved = loadCutList();
-
-if (saved.solver) {
-  planForm.elements.solver.value = saved.solver;
-}
-
-if (saved.stocks.length > 0) {
-  for (const stock of saved.stocks) {
-    fillStock(newChip(), stock);
-  }
-} else {
-  for (const stock of stockExamples) {
-    fillStock(newChip(), stock);
-  }
-}
-
-if (saved.pieces.length > 0) {
-  for (const piece of saved.pieces) {
-    fillRow(addRow(false), piece);
-  }
-} else {
-  addRow(false);
-}
-syncStockControls();
-
-const savedResult = loadResult();
-if (savedResult) {
-  renderResult(savedResult);
-}
-
-// Stock input **********************************************
-function showStockMessage(message) {
-  stockMessage.textContent = message;
-  stockMessage.hidden = false;
-}
-
-function addChip() {
-  if (tickedCount() >= MAX_TICKED || stockCount() >= MAX_STOCK_BOXES) return;
-
-  const existingLength = [
-    ...stockLengthList.querySelectorAll('input[name="stock_length"]'),
-  ].map((input) => Number(input.value));
-
-  const number = Number(chipLength.value);
-
-  if (!Number.isInteger(number) || number < 1 || number > MAX_STOCK_LENGTH) {
-    showStockMessage(
-      `Your stock needs to be a whole number in the range from 1 to ${MAX_STOCK_LENGTH} mm`,
-    );
-    return;
-  }
-  if (existingLength.includes(number)) {
-    showStockMessage(`${number} mm is already in the list.`);
-    return;
-  }
-
-  fillStock(newChip(), { length: number, checked: true });
-
-  syncStockControls();
-  chipLength.value = "";
-  chipLength.focus();
-}
-
-function newChip() {
-  const chip = cloneTemplate(stockTemplate);
-  stockLengthList.append(chip);
-  return chip;
-}
-
-function syncStockControls() {
-  const ticked = tickedCount();
-  const tickedFull = ticked >= MAX_TICKED;
-  const boxesFull = stockCount() >= MAX_STOCK_BOXES;
-  const canAdd = !tickedFull && !boxesFull;
-
-  chipLength.disabled = !canAdd;
-  addStockButton.disabled = !canAdd;
-
-  stockLengthList
-    .querySelectorAll('input[name="stock_length"]')
-    .forEach((input) => {
-      input.disabled = tickedFull && !input.checked;
-    });
-  syncPlanButton();
-
-  if (ticked < 1) {
-    showStockMessage("Tick at least one length");
-  } else if (tickedFull) {
-    showStockMessage(
-      `At most ${MAX_TICKED} lengths can be ticked. Untick one to choose another.`,
-    );
-  } else if (boxesFull) {
-    showStockMessage(`The list holds at most ${MAX_STOCK_BOXES} lengths.`);
-  } else {
-    stockMessage.hidden = true;
-  }
-  saveCutList();
-}
-
-function rowsComplete() {
-  return [...cutList.querySelectorAll("input")].every(
-    (input) => input.value.trim() !== "",
-  );
-}
-
-function syncPlanButton() {
-  const rows = rowCount();
-
-  if (rows < 1 && !showOutput) {
-    emptyState.hidden = false;
-  }
-  planButton.disabled = rows < 1 || tickedCount() < 1 || !rowsComplete();
-}
-
-chipLength.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    addChip();
-  }
-});
-
-stockLengthList.addEventListener("change", syncStockControls);
-
-deleteStocks.addEventListener("click", () => {
-  stockLengthList.replaceChildren();
-
-  syncStockControls();
-});
-
-//  API calling and boards drawing ************************
+// API calling ********************************************
 async function solveRequest(requestBody) {
   const response = await fetch(`${API_URL}/api/solve/`, {
     method: "POST",
@@ -403,60 +341,17 @@ async function solveRequest(requestBody) {
   return response.json();
 }
 
-function showInvalid(messages) {
-  const items = messages.map((message) => {
-    const li = document.createElement("li");
-    li.textContent = message;
-    return li;
-  });
-  stateInvalidList.replaceChildren(...items);
-  stateInvalid.hidden = messages.length === 0;
-}
-
-planForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const pieces = readRows();
-  const stocks = readStocks()
-    .filter((stock) => stock.checked)
-    .map((stock) => stock.length);
-
-  const errors = [];
-  if (stocks.length === 0) {
-    errors.push("You need to pick at least one stock length before planning.");
-  }
-  if (pieces.length === 0) {
-    errors.push(
-      "You need to add at least one piece to the cut list before planning.",
-    );
-  }
-  showInvalid(errors);
-  if (errors.length > 0) {
-    return;
-  }
-  const solver = planForm.elements.solver.value;
-
-  const requestBody = {
-    pieces: pieces,
-    stock_lengths: stocks,
-    kerf: DEFAULT_KERF,
-    solver: solver,
-  };
-  if (solver === "cp_sat") {
-    requestBody.time_limit = 10;
-  }
-
-  let result;
+async function healthCheck() {
   try {
-    result = await solveRequest(requestBody);
-  } catch (error) {
-    console.error(error.status, error.body);
-    return;
+    const response = await fetch(`${API_URL}/api/health/`, {
+      signal: AbortSignal.timeout(2000),
+    });
+    if (response.status === "ok") return response;
+  } catch {
+    return false;
   }
-  const plannedResult = { ...result, kerf: requestBody.kerf };
-  renderResult(plannedResult);
-  saveResult(plannedResult);
-});
-
+}
+// Grouping boards ****************************************
 function groupBySection(boards) {
   return Map.groupBy(boards, (board) => board.section);
 }
@@ -473,11 +368,12 @@ function groupIntoStacks(boards) {
     .sort((a, b) => b.count - a.count);
 }
 
+// Result drawing *****************************************
 function renderResult({ boards, summary, shopping_list, kerf }) {
-  results.hidden = false;
   drawData(boards, kerf);
   drawSummary(summary);
   drawShoppingList(shopping_list);
+  showState("result");
 }
 
 function drawData(boards, kerf) {
@@ -592,5 +488,143 @@ function drawShoppingList(list) {
     shoppingEl.querySelector("[data-shopping-quantity]").textContent =
       item.quantity;
     shoppingBody.append(shoppingEl);
+  });
+}
+
+// Event listeners ****************************************
+const actions = {
+  "add-piece": () => addRow(),
+  "remove-piece": (button) => removeRow(button.closest("[data-piece-row]")),
+  "load-example": () => loadExample(),
+  "add-stock": () => addChip(),
+};
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+
+  actions[button.dataset.action]?.(button);
+});
+
+cutList.addEventListener("input", () => {
+  saveCutList();
+  syncPlanButton();
+});
+
+planForm.addEventListener("change", (event) => {
+  if (event.target.name === "solver") {
+    saveCutList();
+  }
+});
+
+chipLength.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    addChip();
+  }
+});
+
+stockLengthList.addEventListener("change", syncStockControls);
+
+deleteStocks.addEventListener("click", () => {
+  stockLengthList.replaceChildren();
+
+  syncStockControls();
+});
+
+planForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const pieces = readRows();
+  const stocks = readStocks()
+    .filter((stock) => stock.checked)
+    .map((stock) => stock.length);
+
+  const errors = [];
+  if (stocks.length === 0) {
+    errors.push("You need to pick at least one stock length before planning.");
+  }
+  if (pieces.length === 0) {
+    errors.push(
+      "You need to add at least one piece to the cut list before planning.",
+    );
+  }
+  showInvalid(errors);
+  if (errors.length > 0) {
+    return;
+  }
+  const solver = planForm.elements.solver.value;
+
+  const requestBody = {
+    pieces: pieces,
+    stock_lengths: stocks,
+    kerf: DEFAULT_KERF,
+    solver: solver,
+  };
+  if (solver === "cp_sat") {
+    requestBody.time_limit = 10;
+  }
+
+  showState("solving");
+  const resultPromise = solveRequest(requestBody);
+  let solved = false;
+
+  healthCheck().then((awake) => {
+    if (!awake && !solved) {
+      showState("waking");
+    }
+  });
+
+  try {
+    const result = await resultPromise;
+    const plannedResult = { ...result, kerf: requestBody.kerf };
+    renderResult(plannedResult);
+    saveResult(plannedResult);
+  } catch (error) {
+    console.log(error);
+    showState("server-error");
+  } finally {
+    solved = true;
+  }
+});
+
+// Page start: runs once on load **************************
+kerfValue.textContent = DEFAULT_KERF;
+docsLink.href = `${API_URL}/api/docs/`;
+
+const saved = loadCutList();
+
+if (saved.solver) {
+  planForm.elements.solver.value = saved.solver;
+}
+
+if (saved.stocks.length > 0) {
+  for (const stock of saved.stocks) {
+    fillStock(newChip(), stock);
+  }
+} else {
+  for (const stock of stockExamples) {
+    fillStock(newChip(), stock);
+  }
+}
+
+if (saved.pieces.length > 0) {
+  for (const piece of saved.pieces) {
+    fillRow(addRow(false), piece);
+  }
+} else {
+  addRow(false);
+}
+syncStockControls();
+
+const savedResult = loadResult();
+if (savedResult) {
+  renderResult(savedResult);
+}
+
+// State handling *****************************************
+function showState(state) {
+  const states = output.querySelectorAll("[data-state]");
+  states.forEach((item) => {
+    item.hidden = item.dataset.state !== state;
   });
 }
