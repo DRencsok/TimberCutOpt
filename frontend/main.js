@@ -3,7 +3,15 @@ import { API_URL } from "./config.js";
 console.log(`API URL: ${API_URL}`);
 
 // Wake up call *******************************************
-fetch(`${API_URL}/api/health/`).catch(() => {});
+let serverState = "unknown";
+let requestState = "idle"
+
+const serverAwake = fetch(`${API_URL}/api/health/`)
+  .then((response) => {
+    if (response.ok) serverState = "awake";
+    return response.ok;
+  })
+  .catch(() => false);
 
 // Constants **********************************************
 const MAX_ROWS = 50;
@@ -57,6 +65,7 @@ const shoppingRowTemplate = document.getElementById("shopping-row-template");
 // states
 const emptyState = document.getElementById("state-empty");
 const wakingState = document.getElementById("state-waking");
+const counter = document.getElementById("solve-counter");
 
 // Examples ***********************************************
 const pieceExamples = [
@@ -78,8 +87,6 @@ function loadExample() {
   cutList.replaceChildren();
   stockLengthList.replaceChildren();
   planForm.elements.solver.value = EXAMPLE_SOLVER;
-  localStorage.removeItem(RESULT_KEY);
-  planSections.replaceChildren();
 
   for (const piece of pieceExamples) {
     fillRow(addRow(false), piece);
@@ -341,16 +348,6 @@ async function solveRequest(requestBody) {
   return response.json();
 }
 
-async function healthCheck() {
-  try {
-    const response = await fetch(`${API_URL}/api/health/`, {
-      signal: AbortSignal.timeout(2000),
-    });
-    if (response.status === "ok") return response;
-  } catch {
-    return false;
-  }
-}
 // Grouping boards ****************************************
 function groupBySection(boards) {
   return Map.groupBy(boards, (board) => board.section);
@@ -373,7 +370,7 @@ function renderResult({ boards, summary, shopping_list, kerf }) {
   drawData(boards, kerf);
   drawSummary(summary);
   drawShoppingList(shopping_list);
-  showState("result");
+  showState("results");
 }
 
 function drawData(boards, kerf) {
@@ -383,7 +380,6 @@ function drawData(boards, kerf) {
       makeSection(section, groupIntoStacks(sectionBoards), kerf),
     );
   }
-  showOutput = true;
   const longest = Math.max(...boards.map((board) => board.stock_length));
   const scale = Math.ceil(longest / 100) * 100;
   plan.style.setProperty("--scale", scale);
@@ -564,26 +560,25 @@ planForm.addEventListener("submit", async (event) => {
     requestBody.time_limit = 10;
   }
 
-  showState("solving");
-  const resultPromise = solveRequest(requestBody);
-  let solved = false;
-
-  healthCheck().then((awake) => {
-    if (!awake && !solved) {
-      showState("waking");
+  if (serverState !== "awake") {
+    showState("waking");
+    const awake = await serverAwake;
+    if (!awake) {
+      showState("server-error");
+      return;
     }
-  });
+  }
+
+  showState("solving");
 
   try {
-    const result = await resultPromise;
+    const result = await solveRequest(requestBody);
     const plannedResult = { ...result, kerf: requestBody.kerf };
     renderResult(plannedResult);
     saveResult(plannedResult);
   } catch (error) {
     console.log(error);
     showState("server-error");
-  } finally {
-    solved = true;
   }
 });
 
