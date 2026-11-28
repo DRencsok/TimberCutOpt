@@ -4,7 +4,7 @@ console.log(`API URL: ${API_URL}`);
 
 // Wake up call *******************************************
 let serverState = "unknown";
-let requestState = "idle"
+let requestState = "idle";
 
 const serverAwake = fetch(`${API_URL}/api/health/`)
   .then((response) => {
@@ -66,6 +66,8 @@ const shoppingRowTemplate = document.getElementById("shopping-row-template");
 const emptyState = document.getElementById("state-empty");
 const wakingState = document.getElementById("state-waking");
 const counter = document.getElementById("solve-counter");
+const retrySeconds = document.getElementById("retry-seconds");
+const stateRateLimit = document.getElementById("state-rate-limit");
 
 // Examples ***********************************************
 const pieceExamples = [
@@ -258,7 +260,13 @@ function syncStockControls() {
 // Cutting plan input: plan button and validation *********
 function syncPlanButton() {
   const rows = rowCount();
-  planButton.disabled = rows < 1 || tickedCount() < 1 || !rowsComplete();
+  planButton.disabled =
+    rows < 1 ||
+    tickedCount() < 1 ||
+    !rowsComplete() ||
+    requestState === "waking" ||
+    requestState === "solving" ||
+    requestState === "rate-limit";
 }
 
 function showInvalid(messages) {
@@ -370,7 +378,7 @@ function renderResult({ boards, summary, shopping_list, kerf }) {
   drawData(boards, kerf);
   drawSummary(summary);
   drawShoppingList(shopping_list);
-  showState("results");
+  setRequestState("results");
 }
 
 function drawData(boards, kerf) {
@@ -561,15 +569,15 @@ planForm.addEventListener("submit", async (event) => {
   }
 
   if (serverState !== "awake") {
-    showState("waking");
+    setRequestState("waking");
     const awake = await serverAwake;
     if (!awake) {
-      showState("server-error");
+      setRequestState("server-error");
       return;
     }
   }
 
-  showState("solving");
+  const solvingTimer = setTimeout(() => setRequestState("solving"), 300);
 
   try {
     const result = await solveRequest(requestBody);
@@ -577,8 +585,13 @@ planForm.addEventListener("submit", async (event) => {
     renderResult(plannedResult);
     saveResult(plannedResult);
   } catch (error) {
-    console.log(error);
-    showState("server-error");
+    if (error.status === 429) {
+      retryAfterCountdown(error.retryAfter);
+    } else {
+      setRequestState("server-error");
+    }
+  } finally {
+    clearTimeout(solvingTimer);
   }
 });
 
@@ -622,4 +635,24 @@ function showState(state) {
   states.forEach((item) => {
     item.hidden = item.dataset.state !== state;
   });
+}
+
+function setRequestState(next) {
+  requestState = next;
+  showState(next);
+  syncPlanButton();
+}
+
+function retryAfterCountdown(time) {
+  let timeLeft = Number(time) || 60;
+  retrySeconds.textContent = timeLeft;
+  setRequestState("rate-limit");
+  const rateLimit = setInterval(() => {
+    timeLeft--;
+    retrySeconds.textContent = timeLeft;
+    if (timeLeft <= 0) {
+      clearInterval(rateLimit);
+      setRequestState("idle");
+    }
+  }, 1000);
 }

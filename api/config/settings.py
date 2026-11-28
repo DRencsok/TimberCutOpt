@@ -37,6 +37,8 @@ CORS_ALLOWED_ORIGINS = [
 ]
 CORS_URLS_REGEX = r"^/api/.*$"
 
+CORS_EXPOSE_HEADERS = ["Retry-After"]
+
 # Https handled by the host's proxy, which forwards plain HTTP to Django
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SECURE_SSL_REDIRECT", "False") == "True"
