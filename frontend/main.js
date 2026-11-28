@@ -65,9 +65,10 @@ const shoppingRowTemplate = document.getElementById("shopping-row-template");
 // states
 const emptyState = document.getElementById("state-empty");
 const wakingState = document.getElementById("state-waking");
-const counter = document.getElementById("solve-counter");
 const retrySeconds = document.getElementById("retry-seconds");
 const stateRateLimit = document.getElementById("state-rate-limit");
+const solveCounter = document.getElementById("solve-counter");
+const solveProgress = document.getElementById("solve-progress");
 
 // Examples ***********************************************
 const pieceExamples = [
@@ -345,6 +346,7 @@ async function solveRequest(requestBody) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(requestBody),
+    signal: AbortSignal.timeout(90000),
   });
   if (!response.ok) {
     const error = new Error(`Solve failed with status ${response.status}`);
@@ -498,6 +500,7 @@ function drawShoppingList(list) {
 // Event listeners ****************************************
 const actions = {
   "add-piece": () => addRow(),
+  "plan-again": () => planForm.requestSubmit(),
   "remove-piece": (button) => removeRow(button.closest("[data-piece-row]")),
   "load-example": () => loadExample(),
   "add-stock": () => addChip(),
@@ -564,9 +567,6 @@ planForm.addEventListener("submit", async (event) => {
     kerf: DEFAULT_KERF,
     solver: solver,
   };
-  if (solver === "cp_sat") {
-    requestBody.time_limit = 10;
-  }
 
   if (serverState !== "awake") {
     setRequestState("waking");
@@ -577,7 +577,15 @@ planForm.addEventListener("submit", async (event) => {
     }
   }
 
-  const solvingTimer = setTimeout(() => setRequestState("solving"), 300);
+  let solvingTimer;
+
+  if (solver === "cp_sat") {
+    requestBody.time_limit = 10;
+    solvingTimer = solvingCountdown();
+  } else {
+    requestState = "solving";
+    syncPlanButton();
+  }
 
   try {
     const result = await solveRequest(requestBody);
@@ -591,7 +599,7 @@ planForm.addEventListener("submit", async (event) => {
       setRequestState("server-error");
     }
   } finally {
-    clearTimeout(solvingTimer);
+    clearInterval(solvingTimer);
   }
 });
 
@@ -627,6 +635,8 @@ syncStockControls();
 const savedResult = loadResult();
 if (savedResult) {
   renderResult(savedResult);
+} else {
+  setRequestState("empty");
 }
 
 // State handling *****************************************
@@ -652,7 +662,24 @@ function retryAfterCountdown(time) {
     retrySeconds.textContent = timeLeft;
     if (timeLeft <= 0) {
       clearInterval(rateLimit);
-      setRequestState("idle");
+      setRequestState(planSections.children.length > 0 ? "results" : "empty");
     }
   }, 1000);
+}
+
+function solvingCountdown() {
+  let seconds = 0;
+  solveCounter.textContent = `${seconds} of 10 seconds.`;
+  solveProgress.value = seconds;
+  setRequestState("solving");
+  const solvingTimer = setInterval(() => {
+    seconds++;
+    solveCounter.textContent = `${seconds} of 10 seconds.`;
+    solveProgress.value = seconds;
+    if (seconds === 10) {
+      solveCounter.textContent = "Finishing…";
+      clearInterval(solvingTimer);
+    }
+  }, 1000);
+  return solvingTimer;
 }

@@ -324,13 +324,13 @@
 
 
       <section class="state column ruled" id="state-empty" data-state="empty" hidden>
-        <h2 class="statement">Add your first piece to see what to buy.</h2>
+        <h2 class="statement">Add your first piece and click Plan cuts to see what to buy.</h2>
         <button class="button" type="button" data-action="add-piece">Add piece</button>
       </section>
 
       <section class="state column ruled" id="state-waking" data-state="waking" role="status" hidden>
         <h2 class="statement">Waking the server.</h2>
-        <p class="state__help">The first plan after a while can take about 30 seconds. Your cut list is safe.</p>
+        <p class="state__help">The first plan after a while can take about 30 seconds. Your cut list is being sent.</p>
       </section>
 
       <!-- The counter is aria-live="off" so a screen reader says "Searching
@@ -338,7 +338,7 @@
            A native <progress>, flat black on paper. For Quick there is no limit
            to count towards: hide the bar. -->
       <section class="state column ruled" id="state-solving" data-state="solving" role="status" hidden>
-        <h2 class="statement">Searching for less waste. <span id="solve-counter" aria-live="off">6 of 10 seconds.</span></h2>
+        <h2 class="statement">Searching for less waste. <span id="solve-counter" aria-live="off"></span></h2>
         <progress class="progress" id="solve-progress" max="10" value="6" aria-label="Time used"></progress>
         <p class="state__help">You get the best plan found by then.</p>
       </section>
@@ -349,7 +349,7 @@
       </section>
 
       <section class="state column ruled" id="state-rate-limit" data-state="rate-limit" role="alert" hidden>
-        <h2 class="statement">Limit reached. <span aria-live="off">Plan again in <span class="state__count" id="retry-seconds">42</span> seconds.</span></h2>
+        <h2 class="statement">Limit reached. <span aria-live="off">Plan again in <span class="state__count" id="retry-seconds"></span> seconds.</span></h2>
         <p class="state__help">Each visitor can run 20 plans a minute.</p>
       </section>
 
