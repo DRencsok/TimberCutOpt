@@ -69,6 +69,7 @@ const retrySeconds = document.getElementById("retry-seconds");
 const stateRateLimit = document.getElementById("state-rate-limit");
 const solveCounter = document.getElementById("solve-counter");
 const solveProgress = document.getElementById("solve-progress");
+const noPlanMessage = document.getElementById("no-plan-message");
 
 // Examples ***********************************************
 const pieceExamples = [
@@ -268,16 +269,6 @@ function syncPlanButton() {
     requestState === "waking" ||
     requestState === "solving" ||
     requestState === "rate-limit";
-}
-
-function showInvalid(messages) {
-  const items = messages.map((message) => {
-    const li = document.createElement("li");
-    li.textContent = message;
-    return li;
-  });
-  stateInvalidList.replaceChildren(...items);
-  stateInvalid.hidden = messages.length === 0;
 }
 
 // Local storage **********************************
@@ -591,10 +582,14 @@ planForm.addEventListener("submit", async (event) => {
     const result = await solveRequest(requestBody);
     const plannedResult = { ...result, kerf: requestBody.kerf };
     renderResult(plannedResult);
+    clearErrors();
     saveResult(plannedResult);
   } catch (error) {
     if (error.status === 429) {
+      console.dir(error.body.detail);
       retryAfterCountdown(error.retryAfter);
+    } else if (error.status === 400 && error.body) {
+      showBadRequest(error.body);
     } else {
       setRequestState("server-error");
     }
@@ -682,4 +677,73 @@ function solvingCountdown() {
     }
   }, 1000);
   return solvingTimer;
+}
+
+function showInvalid(messages) {
+  const items = messages.map((message) => {
+    const li = document.createElement("li");
+    li.textContent = message;
+    return li;
+  });
+  stateInvalidList.replaceChildren(...items);
+  stateInvalid.hidden = messages.length === 0;
+}
+
+function showBadRequest(error) {
+  clearErrors();
+  if (typeof error !== "object" || error === null || Array.isArray(error)) {
+    return;
+  }
+  if (typeof error.detail === "string") {
+    noPlanMessage.textContent = error.detail;
+    setRequestState("no-plan");
+    return;
+  }
+  const bannerErrors = [];
+  for (const [key, value] of Object.entries(error)) {
+    if (
+      key === "pieces" &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      !Object.hasOwn(value, "non_field_errors")
+    ) {
+      const allPieces = cutList.querySelectorAll("[data-piece-row]");
+
+      for (const [rowIndex, fields] of Object.entries(value)) {
+        const pieceRow = allPieces[Number(rowIndex)];
+
+        for (const [field, messages] of Object.entries(fields)) {
+          const input = pieceRow.querySelector(`input[name="${field}"]`);
+          const errorFor = pieceRow.querySelector(
+            `[data-error-for="${field}"]`,
+          );
+          errorFor.hidden = false;
+          errorFor.querySelector("[data-error-text]").textContent =
+            messages.join(", ");
+          input.setAttribute("aria-invalid", "true");
+          const ariaMessage = `${key}-${rowIndex}-${field}-error`;
+          input.setAttribute("aria-describedby", ariaMessage);
+          errorFor.setAttribute("id", ariaMessage);
+        }
+      }
+    } else {
+      const messages = Object.values(value).flat();
+      bannerErrors.push(...messages);
+    }
+  }
+  showInvalid(bannerErrors);
+  setRequestState(planSections.children.length > 0 ? "results" : "empty");
+}
+
+function clearErrors() {
+  const invalidInputs = cutList.querySelectorAll("[aria-describedby]");
+  invalidInputs.forEach((input) => {
+    const slotId = input.getAttribute("aria-describedby");
+    const errorSlot = document.getElementById(slotId);
+    errorSlot.removeAttribute("id");
+    errorSlot.hidden = true;
+    input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-describedby");
+  });
+  showInvalid([]);
 }
