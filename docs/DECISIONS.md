@@ -390,3 +390,38 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 - Clean in `io.py` or the API serializer. Rejected: the API builds `Piece` objects without going through `io.py`, so the rule would have to live in two places and could drift apart.
 
 **Trade-off:** The user sees the cleaned name, not what they typed. Sections that differ only in case or spacing can't be kept apart, and the rule can't tell when an uppercase letter was meant.
+
+## 36. Plan cuts sends the solve at once; a health check only decides the waking message
+**Context:** The API runs on Render's free tier, which sleeps after about 15 minutes idle and takes 30–60 s to start again. While it starts, Render holds requests open instead of failing them. The user should see why the first plan is slow, but a warm server shouldn't be slowed down to find out.
+
+**Decision:** The page pings `/api/health/` once on load to start the server waking. On submit, the solve request is sent straight away, together with a second health check that has a 2 s timeout. If that check times out or isn't OK, `#state-waking` is shown. It is hidden again when the solve request comes back, whether it succeeded or failed. The health check never delays the solve.
+
+**Alternatives:**
+- Wait for the health check, then send the solve. Rejected: an extra round trip on every plan, even when the server is awake.
+- Show the waking message from a flag set by the ping on page load. Rejected: the server can go back to sleep while the page stays open, so the flag goes stale.
+- Show the waking message whenever the solve takes long. Rejected: a Thorough plan legitimately takes up to 10 s, so slow doesn't mean asleep.
+
+**Trade-off:** Two requests per plan instead of one. A slow but awake server can flash the waking message briefly.
+
+## 37. The frontend is a separate static site without a build step
+**Context:** The frontend is plain HTML, CSS and JavaScript modules. It has no Python code and needs no server of its own, only something that hands out its files.
+
+**Decision:** The `frontend/` folder is deployed as its own Render static site, exactly as it is in the repository: no build command, no bundler and no Docker image. It talks to the API through `API_URL` in `config.js`, and the API allows its address in `DJANGO_CORS_ALLOWED_ORIGINS`. Each side only reacts to its own changes:
+- The static site's build filter includes only `frontend/**`.
+- The API service's build filter ignores `frontend/**`, so a CSS change doesn't redeploy the API and restart it.
+- The CI workflow has `paths-ignore: frontend/**`, so a push that only touches the frontend doesn't run the Python lint, tests and Docker build for nothing.
+
+**Alternatives:**
+- Serve the frontend from Django, inside the API's Docker image. Rejected: every frontend change would rebuild and redeploy the API, and the page would be down whenever the free API instance is asleep.
+- A bundler such as Vite. Rejected: the browser already loads ES modules, and custom properties do what a preprocessor would (decision 34), so a build step adds tools without adding anything to the page.
+
+**Trade-off:** Two services and two URLs instead of one, so the API needs CORS (and `Retry-After` exposed, so the countdown can read it). The frontend has no automated checks in CI. A push that changes both `frontend/` and Python files still runs the whole workflow, because `paths-ignore` only skips it when every changed file matches.
+
+## 38. The health endpoint is not throttled
+**Context:** The page calls `/api/health/` once when it loads and once with every plan (decision 36). The API allows 20 requests per minute per IP (decision 27).
+
+**Decision:** `HealthView` sets `throttle_classes = []`, so health checks never count towards the limit. Only the solve requests do.
+
+**Alternatives:** Throttle it like every other endpoint. Rejected: on a slow connection, or while the server is waking, a user reloads the page several times, and every reload would use up part of the limit. Together with the second check on every plan, a user could hit `429` after about 10 plans instead of 20 and have to wait for the `Retry-After` countdown before planning again, without having done anything wrong.
+
+**Trade-off:** Anyone can call the endpoint as often as they like. It returns a fixed `{"status": "ok"}` without touching the database or the solver, so this costs next to nothing, but it does keep the free instance awake for as long as someone keeps calling it.

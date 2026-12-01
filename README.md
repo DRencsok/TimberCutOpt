@@ -6,8 +6,7 @@ Takes the cut list for a timber construction job and works out which stock board
 how to cut them, so as little timber as possible ends up as offcuts. It has two solvers, a fast
 greedy heuristic and an exact CP-SAT model, and runs from the command line or as a REST API.
 
-On small jobs the exact solver cuts waste from 9.8 % to 4.2 %. On 500-piece jobs the greedy
-heuristic gets within 0.3 points of it in under 20 ms.
+**Try it live:** [https://timbercutoptimizer.onrender.com/](https://timbercutoptimizer.onrender.com/)
 
 Live demo: [timbercutopt.onrender.com/api/docs](https://timbercutopt.onrender.com/api/docs/)
 (free hosting, so the first request can take about 30 s while the server wakes up)
