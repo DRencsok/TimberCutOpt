@@ -328,7 +328,6 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 
 **Trade-off:** Only 2 requests are handled at once, and a third waits in the queue. More workers need a bigger plan (`WEB_CONCURRENCY`). Gunicorn can't be tried on Windows without Docker.
 
-## Frontend
 
 ## 30. JavaScript hooks are ids, data- attributes and templates, never classes
 **Context:** CSS and JavaScript both need to find elements on the page. If both use the same class names, renaming a class for the look breaks the behaviour without any warning.
@@ -381,7 +380,18 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 
 **Trade-off:** More tokens than a looser style would need, for example separate tokens for the ruler height and the control height, even though both are 44 px today.
 
-## 35. Plan cuts sends the solve at once; a health check only decides the waking message
+## 35. The core cleans section names
+**Context:** A section is free text, and pieces are only cut from stock with exactly the same section (decision 4). `47x100 C24`, `47x100 c24` and `47x100  C24` were three different sections, so their pieces went onto separate boards and the user bought more timber than needed.
+
+**Decision:** `Piece` and `StockLength` clean their section in `__post_init__`, using one function in `models.py`: trim the ends, collapse runs of spaces into one, uppercase everything, then turn an `X` between two digits back into `x`. The rest of the core, the CLI and the API only ever see the cleaned name, and the plan, the shopping list and the API response show it.
+
+**Alternatives:**
+- Clean in the frontend. Rejected: the CLI and anyone calling the API directly would still get the old behaviour.
+- Clean in `io.py` or the API serializer. Rejected: the API builds `Piece` objects without going through `io.py`, so the rule would have to live in two places and could drift apart.
+
+**Trade-off:** The user sees the cleaned name, not what they typed. Sections that differ only in case or spacing can't be kept apart, and the rule can't tell when an uppercase letter was meant.
+
+## 36. Plan cuts sends the solve at once; a health check only decides the waking message
 **Context:** The API runs on Render's free tier, which sleeps after about 15 minutes idle and takes 30–60 s to start again. While it starts, Render holds requests open instead of failing them. The user should see why the first plan is slow, but a warm server shouldn't be slowed down to find out.
 
 **Decision:** The page pings `/api/health/` once on load to start the server waking. On submit, the solve request is sent straight away, together with a second health check that has a 2 s timeout. If that check times out or isn't OK, `#state-waking` is shown. It is hidden again when the solve request comes back, whether it succeeded or failed. The health check never delays the solve.
@@ -393,7 +403,7 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 
 **Trade-off:** Two requests per plan instead of one. A slow but awake server can flash the waking message briefly.
 
-## 36. The frontend is a separate static site without a build step
+## 37. The frontend is a separate static site without a build step
 **Context:** The frontend is plain HTML, CSS and JavaScript modules. It has no Python code and needs no server of its own, only something that hands out its files.
 
 **Decision:** The `frontend/` folder is deployed as its own Render static site, exactly as it is in the repository: no build command, no bundler and no Docker image. It talks to the API through `API_URL` in `config.js`, and the API allows its address in `DJANGO_CORS_ALLOWED_ORIGINS`. Each side only reacts to its own changes:
@@ -407,8 +417,8 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 
 **Trade-off:** Two services and two URLs instead of one, so the API needs CORS (and `Retry-After` exposed, so the countdown can read it). The frontend has no automated checks in CI. A push that changes both `frontend/` and Python files still runs the whole workflow, because `paths-ignore` only skips it when every changed file matches.
 
-## 37. The health endpoint is not throttled
-**Context:** The page calls `/api/health/` once when it loads and once with every plan (decision 35). The API allows 20 requests per minute per IP (decision 27).
+## 38. The health endpoint is not throttled
+**Context:** The page calls `/api/health/` once when it loads and once with every plan (decision 36). The API allows 20 requests per minute per IP (decision 27).
 
 **Decision:** `HealthView` sets `throttle_classes = []`, so health checks never count towards the limit. Only the solve requests do.
 
