@@ -43,7 +43,6 @@ const stateInvalidList = document.getElementById("invalid-messages");
 const planForm = document.getElementById("plan-form");
 const kerfValue = document.getElementById("kerf-value");
 // result
-const results = document.getElementById("results");
 const planSections = document.getElementById("plan-sections");
 const planSectionTemplate = document.getElementById("plan-section-template");
 const stackTemplate = document.getElementById("stack-template");
@@ -63,10 +62,7 @@ const planHeadline = document.getElementById("plan-headline");
 const shoppingBody = document.getElementById("shopping-body");
 const shoppingRowTemplate = document.getElementById("shopping-row-template");
 // states
-const emptyState = document.getElementById("state-empty");
-const wakingState = document.getElementById("state-waking");
 const retrySeconds = document.getElementById("retry-seconds");
-const stateRateLimit = document.getElementById("state-rate-limit");
 const solveCounter = document.getElementById("solve-counter");
 const solveProgress = document.getElementById("solve-progress");
 const noPlanMessage = document.getElementById("no-plan-message");
@@ -504,7 +500,8 @@ document.addEventListener("click", (event) => {
   actions[button.dataset.action]?.(button);
 });
 
-cutList.addEventListener("input", () => {
+cutList.addEventListener("input", (event) => {
+  clearFieldError(event.target);
   saveCutList();
   syncPlanButton();
 });
@@ -692,6 +689,7 @@ function showInvalid(messages) {
 function showBadRequest(error) {
   clearErrors();
   if (typeof error !== "object" || error === null || Array.isArray(error)) {
+    setRequestState("server-error");
     return;
   }
   if (typeof error.detail === "string") {
@@ -711,12 +709,14 @@ function showBadRequest(error) {
 
       for (const [rowIndex, fields] of Object.entries(value)) {
         const pieceRow = allPieces[Number(rowIndex)];
+        if (!pieceRow) continue;
 
         for (const [field, messages] of Object.entries(fields)) {
           const input = pieceRow.querySelector(`input[name="${field}"]`);
           const errorFor = pieceRow.querySelector(
             `[data-error-for="${field}"]`,
           );
+          if (!input || !errorFor) continue;
           errorFor.hidden = false;
           errorFor.querySelector("[data-error-text]").textContent =
             messages.join(", ");
@@ -735,15 +735,18 @@ function showBadRequest(error) {
   setRequestState(planSections.children.length > 0 ? "results" : "empty");
 }
 
+function clearFieldError(input) {
+  const slotId = input.getAttribute("aria-describedby");
+  if (!slotId) return;
+  const errorSlot = document.getElementById(slotId);
+  errorSlot.removeAttribute("id");
+  errorSlot.hidden = true;
+  input.removeAttribute("aria-invalid");
+  input.removeAttribute("aria-describedby");
+}
+
 function clearErrors() {
   const invalidInputs = cutList.querySelectorAll("[aria-describedby]");
-  invalidInputs.forEach((input) => {
-    const slotId = input.getAttribute("aria-describedby");
-    const errorSlot = document.getElementById(slotId);
-    errorSlot.removeAttribute("id");
-    errorSlot.hidden = true;
-    input.removeAttribute("aria-invalid");
-    input.removeAttribute("aria-describedby");
-  });
+  invalidInputs.forEach((input) => clearFieldError(input));
   showInvalid([]);
 }
