@@ -6,8 +6,7 @@
 Includes a fast greedy heuristic and an exact CP-SAT model, plus a benchmark comparing the two.
 Use it from the command line or through a REST API.
 
-**Try it live:** [timbercutopt.onrender.com/api/docs](https://timbercutopt.onrender.com/api/docs/)
-(free hosting: the first request after a quiet period can take about 30 s while the server wakes up)
+**Try it live:** [https://timbercutoptimizer.onrender.com/](https://timbercutoptimizer.onrender.com/)
 
 ---
 

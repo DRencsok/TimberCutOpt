@@ -1,7 +1,5 @@
 import { API_URL } from "./config.js";
 
-console.log(`API URL: ${API_URL}`);
-
 // Wake up call *******************************************
 let serverState = "unknown";
 let requestState = "idle";
