@@ -3,16 +3,17 @@
 [![CI](https://github.com/DRencsok/TimberCutOpt/actions/workflows/ci.yml/badge.svg)](https://github.com/DRencsok/TimberCutOpt/actions/workflows/ci.yml)
 
 Takes the cut list for a timber construction job and works out which stock boards to buy and
-how to cut them, so as little timber as possible ends up as offcuts. It has two solvers, a fast
-greedy heuristic and an exact CP-SAT model, and runs from the command line or as a REST API.
+how to cut them, so as little timber as possible ends up as offcuts. You enter the pieces, and
+it draws every board with its cuts and tells you what to buy. Behind it are two solvers, a
+fast greedy heuristic and an exact CP-SAT model, which also run from the command line or as a
+REST API.
 
-**Try it live:** [https://timbercutoptimizer.onrender.com/](https://timbercutoptimizer.onrender.com/)
+**Try it:** [timbercutoptimizer.onrender.com](https://timbercutoptimizer.onrender.com/)
 
-Live demo: [timbercutopt.onrender.com/api/docs](https://timbercutopt.onrender.com/api/docs/)
-(free hosting, so the first request can take about 30 s while the server wakes up)
+![Planning a shed in the web app](docs/demo.gif)
 
-Built with Python, Google OR-Tools (CP-SAT), Django REST Framework, Docker and GitHub Actions,
-deployed on Render.
+Built with Python, Google OR-Tools (CP-SAT), Django REST Framework, plain HTML, CSS and
+JavaScript, Docker and GitHub Actions, deployed on Render.
 
 ## Why I built this
 
@@ -43,7 +44,17 @@ usually means over-ordering. It's the one-dimensional cutting stock problem, whi
 Timber is sawn at a nominal 50 mm and then dried and planed, which is why a "2×4" is really
 47×100 in the UK/EU (38×89 in North America).
 
-## Example
+## The web app
+
+Add the pieces from your plan, or click Load example. Pick the stock lengths your timber yard
+sells, then choose Quick (greedy, instant) or Thorough (CP-SAT, up to 10 s) and click Plan
+cuts. Each board is drawn to scale with its pieces, saw cuts and offcut, grouped by section.
+Under the boards is a list of what to buy and how much of it ends up as waste.
+
+The frontend has no framework and no build step. It's a static site that calls the same API
+described below.
+
+## Command line
 
 Cut list (`examples/shed.csv`):
 
@@ -202,7 +213,7 @@ uv run python benchmarks/plot.py
 ```mermaid
 flowchart LR
     CSV[/"cut list (CSV)"/] --> CLI
-    JSON[/"JSON request"/] --> API
+    WEB["frontend/<br/>static site"] -- "JSON" --> API
 
     subgraph Entry points
         CLI["cli.py<br/>cutopt solve"]
@@ -231,6 +242,7 @@ flowchart LR
 ```
 src/cutopt/      core package: models, solvers, metrics, CSV input, CLI
 api/             Django REST API (DRF, OpenAPI docs)
+frontend/        web app: HTML, CSS and JavaScript modules, no build step
 tests/           pytest tests for the core, the CLI and the API
 examples/        sample cut lists
 benchmarks/      greedy vs CP-SAT comparison
@@ -239,8 +251,6 @@ Dockerfile       production image for the API (gunicorn + WhiteNoise)
 
 ## Roadmap
 
-- Automatic deploys after CI passes
-- Web frontend with visual cutting diagrams
 - User accounts, so cut lists and plans can be saved
 - Stock quantity limits and different stock lengths per section
 - 2D sheet goods (plywood/OSB panels)
