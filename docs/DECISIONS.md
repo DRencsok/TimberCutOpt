@@ -280,7 +280,7 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 ## 27. Requests are throttled per IP
 **Context:** The caps (decision 26) limit the cost of one request, but not how many requests arrive. One client could keep every worker busy by sending CP-SAT requests one after another.
 
-**Decision:** DRF's `AnonRateThrottle` allows 20 requests per minute per IP address, set through `CUTOPT_THROTTLE_RATE`. Further requests get `429 Too Many Requests` with a `Retry-After` header. `NUM_PROXIES` is read from `CUTOPT_NUM_PROXIES`, so the real client IP is taken from the end of `X-Forwarded-For` behind the host's proxy. It is 0 locally and must match the number of proxies in production. Tests clear the cache before each test, so the throttle never blocks them.
+**Decision:** DRF's `AnonRateThrottle` allows 20 requests per minute per IP address, set through `CUTOPT_THROTTLE_RATE`. Further requests get `429 Too Many Requests` with a `Retry-After` header. `NUM_PROXIES` is read from `CUTOPT_NUM_PROXIES`, so the real client IP is taken from the end of `X-Forwarded-For` behind the host's proxy. It is 0 locally and must match the number of proxies in production. Tests clear the cache before each test, so the throttle never blocks them. On Render it is 3 (client, Cloudflare, Render's load balancer), found by logging `X-Forwarded-For` with gunicorn's `--access-logformat`.
 
 **Alternatives:**
 - No throttle. Rejected, for the reason above.
