@@ -3,12 +3,8 @@ name: CI
 on:
     push:
         branches: [main]
-        paths-ignore:
-            - "frontend/**"
     pull_request:
         branches: [main]
-        paths-ignore:
-            - "frontend/**"
 
 permissions:
     contents: read
@@ -18,8 +14,31 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
+    changes:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            pull-requests: read
+        outputs:
+            backend: ${{ steps.filter.outputs.backend }}
+        steps:
+            - uses: actions/checkout@v5
+
+            - uses: dorny/paths-filter@v3
+              id: filter
+              with:
+                predicate-quantifier: every
+                filters: |
+                    backend:
+                      - "**"
+                      - "!frontend/**"
+                      - "!docs/**"
+                      - "!README.md"
+
     test:
         runs-on: ubuntu-latest
+        needs: changes
+        if: needs.changes.outputs.backend == 'true'
         steps:
             - uses: actions/checkout@v5
 
@@ -46,4 +65,3 @@ jobs:
 
             - name: Build image
               run: docker build -t cutopt:ci .
-
