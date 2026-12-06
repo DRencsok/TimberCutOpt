@@ -14,3 +14,4 @@ api/db.sqlite3
 api/staticfiles/
 scratch.js
 media/
+docs/brand/README.md
