@@ -10,6 +10,10 @@ REST API.
 
 **Try it:** [timbercutoptimizer.onrender.com](https://timbercutoptimizer.onrender.com/)
 
+<p align="left">
+  <img  src="docs/brand/timbercut-white.svg" alt="TimberCut logo" width="128">
+</p>
+
 ![Planning a shed in the web app](docs/demo.gif)
 
 Built with Python, Google OR-Tools (CP-SAT), Django REST Framework, plain HTML, CSS and
