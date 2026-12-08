@@ -1,5 +1,5 @@
 import pytest
-from helpers import SECTION1, SECTION2, assert_valid, make_problem
+from helpers import SECTION1, SECTION2, assert_valid, make_problem, stock_lengths
 
 from cutopt.cp_sat import cp_sat
 from cutopt.errors import CutOptError, NoStockForSectionError, PieceTooLongError, UnknownSolverError
@@ -155,6 +155,48 @@ def test_keeps_a_full_board(solver):
     result = solver(problem)
     assert_valid(result, problem)
     assert result[0].stock_length == 4800
+
+
+@pytest.mark.parametrize("solver", SOLVERS)
+def test_splits_onto_two_shorter_boards_when_they_buy_less(solver):
+    problem = make_problem(pieces=[(2400, 2)], stocks=[6000, 2400], kerf=3)
+    result = solver(problem)
+    assert_valid(result, problem)
+    assert stock_lengths(result) == [2400, 2400]
+
+
+@pytest.mark.parametrize("solver", SOLVERS)
+def test_split_can_mix_stock_lengths(solver):
+    problem = make_problem(pieces=[(3000, 1), (2400, 1)], stocks=[6000, 3000, 2400], kerf=3)
+    result = solver(problem)
+    assert_valid(result, problem)
+    assert stock_lengths(result) == [2400, 3000]
+
+
+@pytest.mark.parametrize("solver", SOLVERS)
+def test_keeps_one_board_when_splitting_buys_more(solver):
+    problem = make_problem(pieces=[(1900, 3)], stocks=[6000, 4000, 2400], kerf=3)
+    result = solver(problem)
+    assert_valid(result, problem)
+    assert stock_lengths(result) == [6000]
+
+
+@pytest.mark.parametrize("solver", SOLVERS)
+def test_fewer_boards_win_a_tie(solver):
+    # One 6000 board or two 3000 boards both buy 6000 mm
+    problem = make_problem(pieces=[(2900, 2)], stocks=[6000, 3000], kerf=3)
+    result = solver(problem)
+    assert_valid(result, problem)
+    assert stock_lengths(result) == [6000]
+
+
+@pytest.mark.parametrize("solver", SOLVERS)
+def test_fewer_boards_win_a_tie_after_shrinking(solver):
+    # One 2400 board or two 1200 boards both buy 2400 mm
+    problem = make_problem(pieces=[(1200, 1), (500, 1)], stocks=[3000, 2400, 1200], kerf=3)
+    result = solver(problem)
+    assert_valid(result, problem)
+    assert stock_lengths(result) == [2400]
 
 
 def test_unknown_solver_raises():

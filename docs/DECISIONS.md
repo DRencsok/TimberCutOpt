@@ -62,6 +62,8 @@ still slip through.
 
 **Decision:** `_pack` does first-fit packing for one section; `_shrink` post-processes the boards. `greedycut` coordinates: validate, group, pack, shrink.
 
+*Changed by decision 39: a split step (`_split`) now runs after shrink.*
+
 **Alternatives:** One function doing everything. Rejected as harder to read, test and extend.
 
 **Trade-off:** Two passes over the boards, which costs nothing noticeable.
@@ -74,6 +76,8 @@ still slip through.
 **Alternatives:** Choose the board size while packing. Rejected, because a board's final contents aren't known until packing ends.
 
 **Trade-off:** Cheap and simple, but not optimal: a smarter packing could plan around short boards from the start. CP-SAT is expected to do better here, and the benchmark will show by how much.
+
+*Changed by decision 39: after shrinking, a board can also be split into several shorter boards.*
 
 
 ## 9. Tests are split into invariants, behaviour and solver-specific checks
@@ -147,6 +151,8 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 - Move expansion and validation out of `greedycut` into shared helpers. Rejected for now: it still doesn't give a board count.
 
 **Trade-off:** CP-SAT depends on greedy, so a greedy bug can affect both. Greedy takes milliseconds, so it barely affects CP-SAT's runtime in the benchmark.
+
+*Changed by decision 39: the board cap now comes from greedy's total length, not its board count.*
 
 ## 15. OR-Tools is a required dependency
 **Context:** `cp_sat.py` imports OR-Tools at the top of the module. As an optional extra, a plain install would crash with an `ImportError` as soon as `cp_sat` is imported, even for users who only want greedy.
@@ -425,3 +431,19 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 **Alternatives:** Throttle it like every other endpoint. Rejected: on a slow connection, or while the server is waking, a user reloads the page several times, and every reload would use up part of the limit. Together with the second check on every plan, a user could hit `429` after about 10 plans instead of 20 and have to wait for the `Retry-After` countdown before planning again, without having done anything wrong.
 
 **Trade-off:** Anyone can call the endpoint as often as they like. It returns a fixed `{"status": "ok"}` without touching the database or the solver, so this costs next to nothing, but it does keep the free instance awake for as long as someone keeps calling it.
+
+## 39. Boards can split into shorter boards, and CP-SAT's board cap comes from greedy's total
+**Context:** Two 2400 mm pieces with stock 6000 and 2400 came out as one 6000 board in both solvers (issue #33), while two 2400 boards buy 4800 mm with no waste. Greedy's `_shrink` could only swap a board for *one* shorter board (decision 8). CP-SAT was capped at greedy's board count (decision 14): greedy used one board, so CP-SAT had exactly one and had to pick the 6000.
+
+**Decision:**
+- Greedy gets a `_split` step after `_shrink`. For each board on its own and each stock length shorter than it, its pieces are packed and shrunk again with only the stock lengths up to that length. The cheapest result replaces the board if it buys strictly less timber. Pieces never move between boards.
+- CP-SAT may use `min(pieces, greedy total // shortest stock length)` boards per section. The best plan never buys more than greedy, and every board is at least the shortest stock length, so this never cuts off the best plan.
+- Boards in the CP-SAT model are ordered longest first, and greedy's hint is sorted the same way. Without this the larger cap made the `shed` example run into the 10 s limit (from 0.97 s), because CP-SAT had to rule out every reordering of the same plan. With it, `shed` is proven in about 0.2 s.
+- On a tie in timber bought, fewer boards win: greedy only splits when it is strictly cheaper, and CP-SAT minimises `total × (cap + 1) + boards used`, so the board count can never outweigh a millimetre of timber. If CP-SAT stops at the time limit with the same total as greedy but more boards, greedy's plan is returned.
+
+**Alternatives:**
+- Cap at the number of pieces, one board each. Rejected: always safe, but the model grows with pieces², even when the stock is long.
+- Let greedy split onto one stock length only. Rejected: pieces 3000 and 2400 with stock 6000, 3000 and 2400 need a 3000 and a 2400 board (5400 mm), which no single length gives.
+- No tie-breaker. Rejected: CP-SAT returned two 1200 boards where one 2400 board buys the same timber.
+
+**Trade-off:** Greedy's split is still a heuristic: a board is only compared with re-packing its own pieces, so plans that need pieces from several boards are left to CP-SAT. The CP-SAT model is bigger when the shortest stock length is much shorter than the pieces. On the hardcoded problems the totals are unchanged; `big_repeats` with CP-SAT now buys the same 153600 mm on 26 boards instead of 27.
