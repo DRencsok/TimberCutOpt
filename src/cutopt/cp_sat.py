@@ -37,6 +37,8 @@ def cp_sat(problem: Problem, time_limit: float = 10) -> list[CutPattern]:
 
     # Expand boards by sections and add its pieces
     for section, boards in boards_by_section.items():
+        # Longest first, to match the board order the model requires below
+        boards = sorted(boards, key=lambda board: board.stock_length, reverse=True)
         section_pieces = []
         greedy_board_of = []
         for board_index, board in enumerate(boards):
@@ -44,8 +46,14 @@ def cp_sat(problem: Problem, time_limit: float = 10) -> list[CutPattern]:
                 section_pieces.append(piece)
                 greedy_board_of.append(board_index)
 
-        num_boards = len(boards)
+        section_lengths = [stock.length for stock in problem.stock if stock.section == section]
+        num_lengths = len(section_lengths)
         num_pieces = len(section_pieces)
+        greedy_total = Metrics.from_boards(boards).stock_length_total
+
+        # The best plan never buys more than greedy, and every board is at least
+        # the shortest stock length, so it never needs more boards than this
+        num_boards = min(num_pieces, greedy_total // min(section_lengths))
 
         # Create a 2D Table with pieces and boards, ask if piece is on board
         model = cp_model.CpModel()
@@ -58,9 +66,6 @@ def cp_sat(problem: Problem, time_limit: float = 10) -> list[CutPattern]:
 
         for row in x:
             model.add(sum(row) == 1)
-
-        section_lengths = [stock.length for stock in problem.stock if stock.section == section]
-        num_lengths = len(section_lengths)
 
         # Create a 2D Table with boards and their stock lengths
         use = []
@@ -81,9 +86,10 @@ def cp_sat(problem: Problem, time_limit: float = 10) -> list[CutPattern]:
                 else:
                     model.add_hint(x[p][b], 0)
 
+        # Boards greedy didn't use are hinted as not bought
         for b in range(num_boards):
             for s in range(num_lengths):
-                if boards[b].stock_length == section_lengths[s]:
+                if b < len(boards) and boards[b].stock_length == section_lengths[s]:
                     model.add_hint(use[b][s], 1)
                 else:
                     model.add_hint(use[b][s], 0)
@@ -97,11 +103,22 @@ def cp_sat(problem: Problem, time_limit: float = 10) -> list[CutPattern]:
 
             model.add(left <= right)
 
+        # Boards are interchangeable, so keep them ordered longest first.
+        # Unused boards (length 0) end up last, and CP-SAT doesn't have to
+        # rule out every reordering of the same plan.
+        board_length = [
+            sum(section_lengths[s] * use[b][s] for s in range(num_lengths))
+            for b in range(num_boards)
+        ]
+        for b in range(num_boards - 1):
+            model.add(board_length[b] >= board_length[b + 1])
+
         # Add a goal to minimize the timber bought
-        total = sum(
-            section_lengths[s] * use[b][s] for b in range(num_boards) for s in range(num_lengths)
-        )
-        model.minimize(total)
+        total = sum(board_length)
+        # On a tie in timber bought, fewer boards win. The board count can never
+        # reach num_boards + 1, so it can't outweigh a single mm of timber.
+        boards_used = sum(use[b][s] for b in range(num_boards) for s in range(num_lengths))
+        model.minimize(total * (num_boards + 1) + boards_used)
 
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = time_limit
@@ -113,7 +130,8 @@ def cp_sat(problem: Problem, time_limit: float = 10) -> list[CutPattern]:
             continue
 
         # CP-SAT is worse than greedy, so append greedy's boards
-        if solver.value(total) > Metrics.from_boards(boards).stock_length_total:
+        # On a tie in timber, keep greedy's plan if it has fewer boards
+        if (solver.value(total), solver.value(boards_used)) > (greedy_total, len(boards)):
             result.extend(boards)
             continue
 

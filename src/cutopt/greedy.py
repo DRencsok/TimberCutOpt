@@ -3,6 +3,7 @@
 from collections import defaultdict
 
 from .errors import CutOptError, NoStockForSectionError, PieceTooLongError
+from .metrics import Metrics
 from .models import CutPattern, Piece, Problem
 
 
@@ -47,13 +48,55 @@ def _shrink(boards, stocks):
     return boards
 
 
+def _split(boards, stocks, kerf):
+    """Replace a board with shorter boards when they buy less timber.
+
+    Each board is checked on its own: its pieces are packed and shrunk again
+    using only the stock lengths shorter than the board. The cheapest result
+    replaces the board if it buys strictly less, so on a tie the single board
+    stays. Pieces never move between boards.
+
+    Args:
+        boards: Packed and shrunk boards of one section.
+        stocks: Stock lengths of the same section, sorted longest first.
+        kerf: Saw blade width in mm.
+
+    Returns:
+        The boards, with some of them split into several shorter boards.
+    """
+    result = []
+    for board in boards:
+        # _pack needs the pieces longest first
+        pieces = sorted(board.cuts, key=lambda piece: piece.length, reverse=True)
+        best = [board]
+        # Less timber first, then fewer boards
+        best_key = (board.stock_length, 1)
+        for i, stock in enumerate(stocks):
+            if stock.length >= board.stock_length:
+                continue
+            # Stocks are sorted longest first, so no later one fits this piece either
+            if stock.length < pieces[0].length:
+                break
+            shorter = stocks[i:]
+            candidate = _shrink(_pack(pieces, shorter, kerf), shorter)
+            metrics = Metrics.from_boards(candidate)
+            key = (metrics.stock_length_total, metrics.board_count)
+            if key < best_key:
+                best = candidate
+                best_key = key
+        result.extend(best)
+    return result
+
+
 def greedycut(problem: Problem) -> list[CutPattern]:
     """Solve a cutting problem with First-Fit Decreasing.
 
     Each section is solved separately, since sections can never share a board.
     Within a section, pieces are placed longest first onto the first open
     board they fit on, and a new board of the longest stock length is opened
-    when none fits.
+    when none fits. Each board is then shrunk to the shortest stock length
+    that holds its pieces, or split into several shorter boards when that
+    buys less timber.
 
     Args:
         problem: The pieces to cut, the available stock lengths and the kerf.
@@ -103,6 +146,7 @@ def greedycut(problem: Problem) -> list[CutPattern]:
                     Piece(section=piece.section, label=piece.label, length=piece.length)
                 )
 
-        all_boards.extend(_shrink(_pack(exp_pieces, section_stocks, problem.kerf), section_stocks))
+        boards = _shrink(_pack(exp_pieces, section_stocks, problem.kerf), section_stocks)
+        all_boards.extend(_split(boards, section_stocks, problem.kerf))
 
     return all_boards

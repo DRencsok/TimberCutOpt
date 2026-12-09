@@ -43,3 +43,8 @@ def make_problem(pieces, stocks, kerf=0, section=SECTION1):
         kerf=kerf,
         pieces=tuple(Piece(section, "piece", length, qty) for length, qty in pieces),
     )
+
+
+def stock_lengths(result):
+    """The stock length of every board in a plan, shortest first."""
+    return sorted(board.stock_length for board in result)

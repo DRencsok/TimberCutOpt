@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from helpers import assert_valid, make_problem
+from helpers import assert_valid, make_problem, stock_lengths
 
 from cutopt.cp_sat import cp_sat
 from cutopt.greedy import greedycut
@@ -17,6 +17,16 @@ def test_beats_greedy():
     assert_valid(result, problem)
     assert len(result) == 2
     assert len(greedycut(problem)) == 3
+
+
+def test_uses_more_boards_than_greedy_when_that_buys_less():
+    problem = make_problem(
+        pieces=[(2500, 2), (1200, 1), (1100, 1)], stocks=[4800, 3000, 2400], kerf=3
+    )
+    result = cp_sat(problem)
+    assert_valid(result, problem)
+    assert len(greedycut(problem)) == 2
+    assert stock_lengths(result) == [2400, 3000, 3000]
 
 
 def test_never_worse_than_greedy():
