@@ -184,21 +184,21 @@ immutable so one solver can't change the problem for the other. The full decisio
 ## Results: greedy vs CP-SAT
 
 Each point is the median of 3 random problems per size (one section, lengths 300–3000 mm).
-CP-SAT had a 30 s time limit.
+CP-SAT had a 30 s time limit and stopped early once its plan was proven within 1 % of the best.
 
 ![Material waste: Greedy vs CP-SAT](benchmarks/results/waste.png)
 
 CP-SAT wastes less at every size, and the gap is biggest on small jobs (4.2 % vs 9.8 % at
-10 pieces). Both solvers always used the same number of boards. CP-SAT saves timber by picking
-shorter stock lengths, about 1.2 m per problem, which barely matters on a large job: from 250
-pieces up, greedy is within 0.3 points.
+10 pieces). CP-SAT saves timber mostly by picking shorter stock lengths, and at 50 pieces also by
+needing one board fewer. On a large job it barely matters: from 100 pieces up, greedy is within
+0.1 points.
 
 ![Runtime: Greedy vs CP-SAT](benchmarks/results/runtime.png)
 
-Greedy takes under 20 ms even at 500 pieces. CP-SAT solves small problems in under 0.2 s, but
-from 50 pieces up it usually hits the 30 s limit and returns its best plan without proving it
-optimal. So CP-SAT is worth it on small and medium cut lists, and greedy is the better choice
-on large ones.
+Greedy takes under 25 ms even at 500 pieces. CP-SAT usually solves small problems in under 1 s, but
+from 50 pieces up it usually hits the 30 s limit: its plan is still more than 1 % away from what
+it can prove is the best, so it can't stop early. So CP-SAT is worth it on small and medium cut
+lists, and greedy is the better choice on large ones.
 
 To reproduce:
 

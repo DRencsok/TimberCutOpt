@@ -1,5 +1,7 @@
+import random
 from pathlib import Path
 
+import pytest
 from helpers import assert_valid, make_problem, stock_lengths
 
 from cutopt.cp_sat import cp_sat
@@ -43,3 +45,19 @@ def test_never_worse_than_greedy():
     cp_sat_total = Metrics.from_boards(cp_sat_boards).stock_length_total
     greedy_total = Metrics.from_boards(greedy_boards).stock_length_total
     assert greedy_total >= cp_sat_total
+
+
+def test_gap_limit_zero_still_finds_best_plan():
+    problem = make_problem(pieces=[(2500, 1), (2000, 1), (1500, 3), (1000, 1)], stocks=[5000])
+    result = cp_sat(problem, gap_limit=0)
+    assert_valid(result, problem)
+    assert len(result) == 2
+
+
+@pytest.mark.slow
+def test_gap_limit_returns_valid_plan_on_mid_size_problem():
+    rng = random.Random(0)
+    pieces = [(rng.randrange(300, 3001, 50), 1) for _ in range(100)]
+    problem = make_problem(pieces=pieces, stocks=[2400, 3600, 4800, 6000], kerf=3)
+    result = cp_sat(problem, time_limit=2, gap_limit=0.01)
+    assert_valid(result, problem)

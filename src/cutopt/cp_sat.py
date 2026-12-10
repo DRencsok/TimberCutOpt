@@ -9,7 +9,7 @@ from .metrics import Metrics
 from .models import CutPattern, Problem
 
 
-def cp_sat(problem: Problem, time_limit: float = 10) -> list[CutPattern]:
+def cp_sat(problem: Problem, time_limit: float = 10, gap_limit: float = 0.01) -> list[CutPattern]:
     """Solve a cutting problem with Google OR-Tools' CP-SAT solver.
 
     Greedy runs first: it validates the input, and its board count per section
@@ -18,7 +18,10 @@ def cp_sat(problem: Problem, time_limit: float = 10) -> list[CutPattern]:
 
     Args:
         problem: The pieces to cut, the available stock lengths and the kerf.
-        time_limit: The maximum time limit for the CP-SAT solver
+        time_limit: The maximum time limit for the CP-SAT solver, in seconds per section.
+        gap_limit: Stop once the plan is proven to be within this fraction of the
+            best possible plan (0.01 = 1 %). 0 means keep going until the plan is
+            proven best. Whichever of the two limits is reached first stops the solver.
 
     Returns:
         The boards for all sections in one list. An empty list if there are no pieces.
@@ -122,6 +125,7 @@ def cp_sat(problem: Problem, time_limit: float = 10) -> list[CutPattern]:
 
         solver = cp_model.CpSolver()
         solver.parameters.max_time_in_seconds = time_limit
+        solver.parameters.relative_gap_limit = gap_limit
         status = solver.solve(model)
 
         # No plan found in time, so keep greedy's boards for this section
