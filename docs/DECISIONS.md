@@ -447,3 +447,26 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 - No tie-breaker. Rejected: CP-SAT returned two 1200 boards where one 2400 board buys the same timber.
 
 **Trade-off:** Greedy's split is still a heuristic: a board is only compared with re-packing its own pieces, so plans that need pieces from several boards are left to CP-SAT. The CP-SAT model is bigger when the shortest stock length is much shorter than the pieces. On the hardcoded problems the totals are unchanged; `big_repeats` with CP-SAT now buys the same 153600 mm on 26 boards instead of 27.
+
+## 40. CP-SAT stops once its plan is proven within 1 % of the best
+**Context:** On large cut lists CP-SAT finds its final plan early and then spends the rest of its time limit trying to prove that no better plan exists (decision 21). Issue #34 asked whether stopping at a small optimality gap saves that time. The gap is (plan − proven lower bound) / plan, where the lower bound is a value CP-SAT has proven no plan can beat.
+
+**Decision:** `cp_sat` gets a `gap_limit` parameter, default 0.01, passed to OR-Tools as `relative_gap_limit`. The solver stops at whichever comes first: the gap limit or the time limit. `gap_limit=0` keeps the old behaviour of proving the best plan. The gap is not in the CLI or the API, and plans don't report whether they were proven best, within the gap or stopped by time. Issue #34 said to stop if 1 % saved no time; it saved time only at 25 pieces, and the default was kept at 1 % after review because it never added waste.
+
+**Alternatives:**
+- `gap_limit=0` (prove the best plan). Rejected: it never bought less timber in the benchmark, and it takes longer whenever CP-SAT is close to a proof.
+- A larger gap such as 3 %. Rejected for now: it would stop most large runs early, but "within 3 %" is a weak promise and it hides the real problem below instead of fixing it.
+- Expose the gap in the CLI or the API. Rejected: users can't judge what a gap means, the time limit is already the knob they understand, and one more field adds validation and docs for little gain.
+
+**Trade-off:** 1 % only helps where CP-SAT is close to a proof. Benchmark (decision 22, 30 s limit, median of 3 seeds, CP-SAT only):
+
+| Pieces | Waste, gap 0 | Waste, gap 1 % | Runtime, gap 0 | Runtime, gap 1 % |
+|---|---|---|---|---|
+| 10 | 4.17 % | 4.17 % | 0.11 s | 0.15 s |
+| 25 | 2.14 % | 2.14 % | 1.59 s | 0.66 s |
+| 50 | 2.25 % | 2.25 % | 30.18 s | 30.20 s |
+| 100 | 2.11 % | 2.11 % | 30.32 s | 30.47 s |
+| 250 | 1.50 % | 1.50 % | 31.66 s | 32.19 s |
+| 500 | 1.41 % | 1.41 % | 34.67 s | 34.46 s |
+
+Every one of the 18 problems bought exactly the same timber with both settings. Runs that hit the time limit still hit it, because after 30 s the proven gap is still above 1 % (seed 0: 2.7 % at 25 pieces, 2.2 % at 50, 1.4 % at 100, 1.3 % at 500). The lower bound is weak because the model gives every piece its own variable, so identical pieces can be swapped between boards in ways the solver has to rule out one by one (issue #36). A plan may in theory buy up to 1 % more timber than the best one, but in the benchmark it never did.
