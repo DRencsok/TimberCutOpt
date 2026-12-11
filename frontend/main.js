@@ -1,15 +1,18 @@
 import { API_URL } from "./config.js";
 
 // Wake up call *******************************************
-let serverState = "unknown";
+const HEALTH_TIMEOUT_MS = 2000;
 let requestState = "idle";
 
-const serverAwake = fetch(`${API_URL}/api/health/`)
-  .then((response) => {
-    if (response.ok) serverState = "awake";
-    return response.ok;
+fetch(`${API_URL}/api/health/`).catch(() => {});
+
+function checkServerAwake() {
+  return fetch(`${API_URL}/api/health/`, {
+    signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
   })
-  .catch(() => false);
+    .then((response) => response.ok)
+    .catch(() => false);
+}
 
 // Constants **********************************************
 const MAX_ROWS = 50;
@@ -554,16 +557,8 @@ planForm.addEventListener("submit", async (event) => {
     solver: solver,
   };
 
-  if (serverState !== "awake") {
-    setRequestState("waking");
-    const awake = await serverAwake;
-    if (!awake) {
-      setRequestState("server-error");
-      return;
-    }
-  }
-
   let solvingTimer;
+  let solveDone = false;
 
   if (solver === "cp_sat") {
     requestBody.time_limit = 10;
@@ -572,6 +567,10 @@ planForm.addEventListener("submit", async (event) => {
     requestState = "solving";
     syncPlanButton();
   }
+
+  checkServerAwake().then((awake) => {
+    if (!awake && !solveDone) setRequestState("waking");
+  });
 
   try {
     const result = await solveRequest(requestBody);
@@ -588,6 +587,7 @@ planForm.addEventListener("submit", async (event) => {
       setRequestState("server-error");
     }
   } finally {
+    solveDone = true;
     clearInterval(solvingTimer);
   }
 });
