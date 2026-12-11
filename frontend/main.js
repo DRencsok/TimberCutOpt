@@ -581,7 +581,6 @@ planForm.addEventListener("submit", async (event) => {
     saveResult(plannedResult);
   } catch (error) {
     if (error.status === 429) {
-      console.dir(error.body.detail);
       retryAfterCountdown(error.retryAfter);
     } else if (error.status === 400 && error.body) {
       showBadRequest(error.body);
