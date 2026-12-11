@@ -19,22 +19,33 @@ def read_cut_list(path) -> tuple[Piece, ...]:
 
         pieces = []
         for i, row in enumerate(reader, start=2):
+            label = _cell(row, "label", i).strip()
+            length = _whole_number(row, "length", i)
+            quantity = _whole_number(row, "quantity", i)
+            section = _cell(row, "section", i).strip()
             try:
-                pieces.append(
-                    Piece(
-                        label=row["label"].strip(),
-                        length=int(row["length"]),
-                        quantity=int(row["quantity"]),
-                        section=row["section"].strip(),
-                    )
-                )
-            except ValueError:
-                raise CutOptError(
-                    f"row {i}'s length {row['length']}"
-                    f" and quantity {row['quantity']}"
-                    f" must be a positive integer"
-                ) from None
+                piece = Piece(label=label, length=length, quantity=quantity, section=section)
+            except CutOptError as error:
+                raise CutOptError(f"row {i}: {error}") from None
+            pieces.append(piece)
         return tuple(pieces)
+
+
+def _cell(row, field, row_number) -> str:
+    value = row[field]
+    if value is None:
+        raise CutOptError(f"row {row_number}: {field} is missing")
+    return value
+
+
+def _whole_number(row, field, row_number) -> int:
+    value = _cell(row, field, row_number)
+    try:
+        return int(value)
+    except ValueError:
+        raise CutOptError(
+            f"row {row_number}: {field} must be a whole number, got {value!r}"
+        ) from None
 
 
 def parse_stock(text) -> list[int]:

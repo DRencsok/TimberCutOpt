@@ -48,12 +48,32 @@ def test_missing_column(tmp_path):
         write_csv(tmp_path, "label,quantiy,section\nstud,1,47x100\n")
 
 
-def test_wrong_values(tmp_path):
-    with pytest.raises(CutOptError, match="positive integer"):
+def test_non_integer_length(tmp_path):
+    with pytest.raises(CutOptError, match="^row 3: length must be a whole number, got 'abc'$"):
         write_csv(
             tmp_path,
             "label,length,quantity,section\nstud,1950,1,47x150 C24\nstud,abc,1,47x100 C18\n ",
         )
+
+
+def test_non_integer_quantity(tmp_path):
+    with pytest.raises(CutOptError, match="^row 2: quantity must be a whole number, got '1.5'$"):
+        write_csv(tmp_path, "label,length,quantity,section\nstud,1950,1.5,47x150 C24\n")
+
+
+def test_zero_quantity(tmp_path):
+    with pytest.raises(CutOptError, match="^row 2: quantity: must be bigger than 0, got 0$"):
+        write_csv(tmp_path, "label,length,quantity,section\nstud,1950,0,47x150 C24\n")
+
+
+def test_empty_section(tmp_path):
+    with pytest.raises(CutOptError, match="^row 2: Section is a required field$"):
+        write_csv(tmp_path, "label,length,quantity,section\nstud,1950,2,   \n")
+
+
+def test_short_row(tmp_path):
+    with pytest.raises(CutOptError, match="^row 2: quantity is missing$"):
+        write_csv(tmp_path, "label,length,quantity,section\nstud,1950\n")
 
 
 def test_empty_file(tmp_path):
@@ -88,7 +108,7 @@ def test_shed_example_is_readable():
 
 
 def test_negative_length_in_csv(tmp_path):
-    with pytest.raises(CutOptError, match="must be a positive integer"):
+    with pytest.raises(CutOptError, match="^row 3: length: must be bigger than 0, got -1400$"):
         write_csv(
             tmp_path,
             "label,length,quantity,section\nstud,1950,4,47x150 C24\nstud,-1400,7,47x150 C24",
