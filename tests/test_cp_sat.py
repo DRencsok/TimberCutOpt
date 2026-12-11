@@ -1,14 +1,15 @@
 import random
+from collections import Counter
 from pathlib import Path
 
 import pytest
-from helpers import assert_valid, make_problem, stock_lengths
+from helpers import SECTION1, assert_valid, make_problem, stock_lengths
 
 from cutopt.cp_sat import cp_sat
 from cutopt.greedy import greedycut
 from cutopt.io import parse_stock, read_cut_list, stock_for_sections
 from cutopt.metrics import Metrics
-from cutopt.models import Problem
+from cutopt.models import Piece, Problem, StockLength
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
@@ -45,6 +46,23 @@ def test_never_worse_than_greedy():
     cp_sat_total = Metrics.from_boards(cp_sat_boards).stock_length_total
     greedy_total = Metrics.from_boards(greedy_boards).stock_length_total
     assert greedy_total >= cp_sat_total
+
+
+def test_keeps_labels_when_labels_share_a_length():
+    problem = Problem(
+        stock=(StockLength(SECTION1, 2400), StockLength(SECTION1, 3600)),
+        kerf=3,
+        pieces=(
+            Piece(SECTION1, "stud", 1200, 3),
+            Piece(SECTION1, "nogging", 1200, 2),
+            Piece(SECTION1, "rafter", 2000, 1),
+        ),
+    )
+    result = cp_sat(problem)
+    assert_valid(result, problem)
+
+    cut_labels = Counter((piece.label, piece.length) for board in result for piece in board.cuts)
+    assert cut_labels == {("stud", 1200): 3, ("nogging", 1200): 2, ("rafter", 2000): 1}
 
 
 def test_gap_limit_zero_still_finds_best_plan():

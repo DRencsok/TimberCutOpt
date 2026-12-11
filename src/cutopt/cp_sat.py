@@ -43,11 +43,16 @@ def cp_sat(problem: Problem, time_limit: float = 10, gap_limit: float = 0.01) ->
         # Longest first, to match the board order the model requires below
         boards = sorted(boards, key=lambda board: board.stock_length, reverse=True)
         section_pieces = []
-        greedy_board_of = []
-        for board_index, board in enumerate(boards):
+        for board in boards:
             for piece in board.cuts:
                 section_pieces.append(piece)
-                greedy_board_of.append(board_index)
+
+        # Identical lengths are interchangeable, so the model only counts them
+        pieces_by_length = defaultdict(list)
+        for piece in section_pieces:
+            pieces_by_length[piece.length].append(piece)
+        distinct_lengths = sorted(pieces_by_length, reverse=True)
+        num_distinct = len(distinct_lengths)
 
         section_lengths = [stock.length for stock in problem.stock if stock.section == section]
         num_lengths = len(section_lengths)
@@ -58,17 +63,22 @@ def cp_sat(problem: Problem, time_limit: float = 10, gap_limit: float = 0.01) ->
         # the shortest stock length, so it never needs more boards than this
         num_boards = min(num_pieces, greedy_total // min(section_lengths))
 
-        # Create a 2D Table with pieces and boards, ask if piece is on board
+        # How many pieces of each distinct length go on each board
         model = cp_model.CpModel()
-        x = []
-        for p in range(num_pieces):
+        longest_stock = max(section_lengths)
+        count = []
+        for length in distinct_lengths:
+            quantity = len(pieces_by_length[length])
+            # Never more than all of them, nor more than fit on the longest stock
+            fits_on_longest = (longest_stock + problem.kerf) // (length + problem.kerf)
+            most_per_board = min(quantity, fits_on_longest)
             row = []
             for b in range(num_boards):
-                row.append(model.new_bool_var(f"x_{p}_{b}"))
-            x.append(row)
+                row.append(model.new_int_var(0, most_per_board, f"count_{length}_{b}"))
+            count.append(row)
 
-        for row in x:
-            model.add(sum(row) == 1)
+        for i, row in enumerate(count):
+            model.add(sum(row) == len(pieces_by_length[distinct_lengths[i]]))
 
         # Create a 2D Table with boards and their stock lengths
         use = []
@@ -82,12 +92,15 @@ def cp_sat(problem: Problem, time_limit: float = 10, gap_limit: float = 0.01) ->
             model.add(sum(row) <= 1)
 
         # Hint for cp_sat so it starts where greedy stopped
-        for p in range(num_pieces):
+        length_index = {length: i for i, length in enumerate(distinct_lengths)}
+        greedy_count = [[0] * num_boards for _ in range(num_distinct)]
+        for b, board in enumerate(boards):
+            for piece in board.cuts:
+                greedy_count[length_index[piece.length]][b] += 1
+
+        for i in range(num_distinct):
             for b in range(num_boards):
-                if b == greedy_board_of[p]:
-                    model.add_hint(x[p][b], 1)
-                else:
-                    model.add_hint(x[p][b], 0)
+                model.add_hint(count[i][b], greedy_count[i][b])
 
         # Boards greedy didn't use are hinted as not bought
         for b in range(num_boards):
@@ -100,7 +113,7 @@ def cp_sat(problem: Problem, time_limit: float = 10, gap_limit: float = 0.01) ->
         # Sum of board's used lengths cannot be bigger than the board's length
         for b in range(num_boards):
             left = sum(
-                ((section_pieces[p].length + problem.kerf) * x[p][b]) for p in range(num_pieces)
+                (distinct_lengths[i] + problem.kerf) * count[i][b] for i in range(num_distinct)
             )
             right = sum((section_lengths[s] + problem.kerf) * use[b][s] for s in range(num_lengths))
 
@@ -139,13 +152,16 @@ def cp_sat(problem: Problem, time_limit: float = 10, gap_limit: float = 0.01) ->
             result.extend(boards)
             continue
 
+        # Hand out the actual pieces, so labels stay with the boards they're cut from
+        remaining = {length: list(pieces) for length, pieces in pieces_by_length.items()}
+
         for b in range(num_boards):
             for s in range(num_lengths):
                 if solver.value(use[b][s]) == 1:
                     cuts = []
-                    for p in range(num_pieces):
-                        if solver.value(x[p][b]) == 1:
-                            cuts.append(section_pieces[p])
+                    for i, length in enumerate(distinct_lengths):
+                        for _ in range(solver.value(count[i][b])):
+                            cuts.append(remaining[length].pop())
                     result.append(
                         CutPattern(
                             stock_length=section_lengths[s],
