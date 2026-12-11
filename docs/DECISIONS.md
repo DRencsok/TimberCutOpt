@@ -470,3 +470,33 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 | 500 | 1.41 % | 1.41 % | 34.67 s | 34.46 s |
 
 Every one of the 18 problems bought exactly the same timber with both settings. Runs that hit the time limit still hit it, because after 30 s the proven gap is still above 1 % (seed 0: 2.7 % at 25 pieces, 2.2 % at 50, 1.4 % at 100, 1.3 % at 500). The lower bound is weak because the model gives every piece its own variable, so identical pieces can be swapped between boards in ways the solver has to rule out one by one (issue #36). A plan may in theory buy up to 1 % more timber than the best one, but in the benchmark it never did.
+
+## 41. CP-SAT counts pieces per length instead of placing each piece
+**Context:** The CP-SAT model had one yes/no variable per piece and board (decision 14). Identical pieces were separate variables, so moving two 1200 mm pieces between boards gave a "different" plan that the solver had to rule out. From 50 pieces up CP-SAT always ran into the 30 s limit, with a proven gap of 1.3–2.7 % (decision 40). Issue #36 asked whether grouping identical lengths fixes that.
+
+**Decision:**
+- The model has one integer `count[l][b]` per distinct piece length and board: how many pieces of that length are cut from that board. For each length the counts add up to its quantity, and board capacity uses `count × (length + kerf)`.
+- Each count is at most the quantity of that length, and at most how many fit on the longest stock length.
+- Greedy's hint becomes its count per length per board.
+- When building the plan, the actual `Piece` objects of each length are handed out from a pool, so pieces with the same length and different labels each keep their own label.
+
+**Alternatives:**
+- Keep one variable per piece. Rejected: the grouped model is never worse in the benchmark and is much smaller (at 500 pieces about 55 lengths × 139 boards instead of 500 × 139).
+- A pattern-based model (one variable per way to cut a board, as in Gilmore–Gomory column generation). Not tried: it gives a much stronger lower bound, but it needs a pattern generator and is a bigger change. It is the next step if proving plans on large cut lists matters.
+
+**Trade-off:** Grouping made the model smaller, but it did not tighten the proven bound. Benchmark (decision 22, 30 s limit, median of 3 seeds, CP-SAT only, one run per problem; "before" is decision 40 at gap 1 %):
+
+| Pieces | Waste before | Waste, gap 0 | Waste, gap 1 % | Runtime before | Runtime, gap 0 | Runtime, gap 1 % |
+|---|---|---|---|---|---|---|
+| 10 | 4.17 % | 4.17 % | 4.17 % | 0.15 s | 0.08 s | 0.08 s |
+| 25 | 2.14 % | 2.14 % | 2.14 % | 0.66 s | 0.75 s | 0.78 s |
+| 50 | 2.25 % | 2.25 % | 2.25 % | 30.20 s | 30.09 s | 30.15 s |
+| 100 | 2.11 % | 2.11 % | 1.57 % | 30.47 s | 30.32 s | 30.25 s |
+| 250 | 1.50 % | 1.50 % | 1.50 % | 32.19 s | 30.54 s | 30.51 s |
+| 500 | 1.41 % | 1.41 % | 1.41 % | 34.46 s | 31.04 s | 31.40 s |
+
+- **Timber:** with gap 0, all 18 problems buy exactly the same timber as before. With gap 1 %, one problem (100 pieces, seed 0) buys 1200 mm less. That is search luck, not a pattern: the same problem at gap 0 bought the old amount, and so did the published run in `results.csv`. In the hardcoded problems, `greedy_loses` now buys the same 14400 mm on 4 boards instead of 5.
+- **Runtime:** the problems that time out still time out. The time spent past the 30 s limit fell from 2–5 s to about 1 s at 250 and 500 pieces, because the smaller model is faster to build and load. One problem that was proven before the limit got much faster (50 pieces, seed 1: 10.2 s → 0.5 s).
+- **Proven gap after 30 s,** seed 0, before → after: 2.7 % → 2.7 % at 25 pieces, 2.2 % → 2.2 % at 50, 1.4 % → 1.4 % at 100, 1.3 % → 1.3 % at 500. The 1 % gap limit still never stops a large run early.
+
+So the weak bound did not come from the piece symmetry. It comes from the model itself: a relaxation that may cut pieces into fractions proves little more than "the total piece length has to fit", and boards of the same stock length are still interchangeable. The README's advice is unchanged: CP-SAT for small and medium cut lists, greedy for large ones.
