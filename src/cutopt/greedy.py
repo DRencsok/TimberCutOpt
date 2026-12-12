@@ -40,12 +40,19 @@ def _pack(pieces, stocks, kerf):
 
 
 def _shrink(boards, stocks):
+    """Give each board the shortest stock length that still holds its pieces.
+
+    Changes the boards in place.
+
+    Args:
+        boards: Packed boards of one section.
+        stocks: Stock lengths of the same section, sorted longest first.
+    """
     for board in boards:
         for s in reversed(stocks):
             if s.length >= board.used_length:
                 board.stock_length = s.length
                 break
-    return boards
 
 
 def _split(boards, stocks, kerf):
@@ -78,7 +85,8 @@ def _split(boards, stocks, kerf):
             if stock.length < pieces[0].length:
                 break
             shorter = stocks[i:]
-            candidate = _shrink(_pack(pieces, shorter, kerf), shorter)
+            candidate = _pack(pieces, shorter, kerf)
+            _shrink(candidate, shorter)
             metrics = Metrics.from_boards(candidate)
             key = (metrics.stock_length_total, metrics.board_count)
             if key < best_key:
@@ -146,7 +154,8 @@ def greedycut(problem: Problem) -> list[CutPattern]:
                     Piece(section=piece.section, label=piece.label, length=piece.length)
                 )
 
-        boards = _shrink(_pack(exp_pieces, section_stocks, problem.kerf), section_stocks)
+        boards = _pack(exp_pieces, section_stocks, problem.kerf)
+        _shrink(boards, section_stocks)
         all_boards.extend(_split(boards, section_stocks, problem.kerf))
 
     return all_boards

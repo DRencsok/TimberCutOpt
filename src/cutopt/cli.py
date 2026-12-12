@@ -56,54 +56,62 @@ def solve(
         pieces = read_cut_list(cut_list)
         problem = Problem.with_stock_lengths(pieces, parse_stock(stock), kerf)
         boards = run_solver(problem, solver, time_limit)
-        metrics = Metrics.from_boards(boards)
-
-        # Print Tables of summary
-
-        table = Table(title="Cutting Plan")
-        table.add_column("Id")
-        table.add_column("Section")
-        table.add_column("Stock")
-        table.add_column("Cuts")
-        table.add_column("Offcut (mm)", justify="center")
-        for i, board in enumerate(boards, start=1):
-            table.add_row(
-                str(i),
-                board.section,
-                str(board.stock_length),
-                _format_cuts(board),
-                str(board.offcut),
-            )
-
-        console.print(table)
-
-        table = Table(title="Shopping List")
-        table.add_column("Section")
-        table.add_column("Length")
-        table.add_column("Quantity")
-        for item in metrics.shopping_list:
-            table.add_row(item.section, str(item.length), str(item.quantity))
-
-        console.print(table)
-
-        table = Table(title="Summary")
-        table.add_column("Boards")
-        table.add_column("Stock length total")
-        table.add_column("Piece length total")
-        table.add_column("Waste")
-        table.add_column("Waste %")
-        table.add_row(
-            str(metrics.board_count),
-            str(metrics.stock_length_total),
-            str(metrics.piece_length_total),
-            str(metrics.waste),
-            f"{metrics.waste_percent:.2f}",
-        )
-        console.print(table)
-
     except CutOptError as error:
         console.print(f"[bold red]Error: {error}[/bold red]")
         raise typer.Exit(code=1) from None
+
+    metrics = Metrics.from_boards(boards)
+    _print_plan(boards)
+    _print_shopping_list(metrics)
+    _print_summary(metrics)
+
+
+def _print_plan(boards):
+    """Print one row per board: its section, stock length, cuts and offcut."""
+    table = Table(title="Cutting Plan")
+    table.add_column("Id")
+    table.add_column("Section")
+    table.add_column("Stock")
+    table.add_column("Cuts")
+    table.add_column("Offcut (mm)", justify="center")
+    for i, board in enumerate(boards, start=1):
+        table.add_row(
+            str(i),
+            board.section,
+            str(board.stock_length),
+            _format_cuts(board),
+            str(board.offcut),
+        )
+    console.print(table)
+
+
+def _print_shopping_list(metrics):
+    """Print how many boards of each section and stock length to buy."""
+    table = Table(title="Shopping List")
+    table.add_column("Section")
+    table.add_column("Length")
+    table.add_column("Quantity")
+    for item in metrics.shopping_list:
+        table.add_row(item.section, str(item.length), str(item.quantity))
+    console.print(table)
+
+
+def _print_summary(metrics):
+    """Print the board count, timber totals and waste."""
+    table = Table(title="Summary")
+    table.add_column("Boards")
+    table.add_column("Stock length total")
+    table.add_column("Piece length total")
+    table.add_column("Waste")
+    table.add_column("Waste %")
+    table.add_row(
+        str(metrics.board_count),
+        str(metrics.stock_length_total),
+        str(metrics.piece_length_total),
+        str(metrics.waste),
+        f"{metrics.waste_percent:.2f}",
+    )
+    console.print(table)
 
 
 def _format_cuts(board):
