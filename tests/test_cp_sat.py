@@ -7,7 +7,7 @@ from helpers import SECTION1, assert_valid, make_problem, stock_lengths
 
 from cutopt.cp_sat import cp_sat
 from cutopt.greedy import greedycut
-from cutopt.io import parse_stock, read_cut_list, stock_for_sections
+from cutopt.io import parse_stock, read_cut_list
 from cutopt.metrics import Metrics
 from cutopt.models import Piece, Problem, StockLength
 
@@ -34,10 +34,7 @@ def test_uses_more_boards_than_greedy_when_that_buys_less():
 
 def test_never_worse_than_greedy():
     pieces = read_cut_list(EXAMPLES / "shed.csv")
-    sections = {p.section for p in pieces}
-    lengths = parse_stock("2400,3600,4800")
-    stocks = stock_for_sections(sections, lengths)
-    problem = Problem(stock=stocks, kerf=3, pieces=pieces)
+    problem = Problem.with_stock_lengths(pieces, parse_stock("2400,3600,4800"), kerf=3)
     cp_sat_boards = cp_sat(problem)
     greedy_boards = greedycut(problem)
     assert_valid(cp_sat_boards, problem)

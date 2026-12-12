@@ -6,7 +6,7 @@ from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from cutopt.get_solver import SOLVERS
+from cutopt.solve import SOLVERS
 
 client = APIClient()
 URL = reverse("solve")

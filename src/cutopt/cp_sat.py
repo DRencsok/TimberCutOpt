@@ -4,12 +4,15 @@ from collections import defaultdict
 
 from ortools.sat.python import cp_model
 
+from .defaults import DEFAULT_TIME_LIMIT
 from .greedy import greedycut
 from .metrics import Metrics
 from .models import CutPattern, Problem
 
 
-def cp_sat(problem: Problem, time_limit: float = 10, gap_limit: float = 0.01) -> list[CutPattern]:
+def cp_sat(
+    problem: Problem, time_limit: float = DEFAULT_TIME_LIMIT, gap_limit: float = 0.01
+) -> list[CutPattern]:
     """Solve a cutting problem with Google OR-Tools' CP-SAT solver.
 
     Greedy runs first: it validates the input, and its board count per section

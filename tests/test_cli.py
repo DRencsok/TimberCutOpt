@@ -5,7 +5,7 @@ from rich.text import Text
 from typer.testing import CliRunner
 
 from cutopt.cli import app
-from cutopt.get_solver import SOLVERS
+from cutopt.solve import SOLVERS
 
 runner = CliRunner()
 

@@ -1,7 +1,8 @@
 from django.conf import settings
 from rest_framework import serializers
 
-from cutopt.get_solver import SOLVERS
+from cutopt.defaults import DEFAULT_KERF, DEFAULT_STOCK_LENGTHS, DEFAULT_TIME_LIMIT
+from cutopt.solve import SOLVERS
 
 
 class PieceSerializer(serializers.Serializer):
@@ -17,15 +18,15 @@ class SolveRequestSerializer(serializers.Serializer):
     pieces = PieceSerializer(many=True, max_length=settings.CUTOPT_MAX_PIECES)
     stock_lengths = serializers.ListField(
         child=serializers.IntegerField(min_value=1, max_value=20000),
-        default=(2400, 3600, 4800, 6000),
+        default=DEFAULT_STOCK_LENGTHS,
         allow_empty=False,
         max_length=settings.CUTOPT_MAX_STOCK_COUNT,
     )
-    kerf = serializers.IntegerField(min_value=0, default=3, max_value=20)
+    kerf = serializers.IntegerField(min_value=0, default=DEFAULT_KERF, max_value=20)
     solver = serializers.ChoiceField(choices=list(SOLVERS), default="greedy")
     time_limit = serializers.FloatField(
         min_value=0.01,
-        default=10,
+        default=DEFAULT_TIME_LIMIT,
         max_value=settings.CUTOPT_MAX_TIME_LIMIT,
         help_text="Total seconds for the whole request, "
         "split equally between sections, only used by CP-SAT",

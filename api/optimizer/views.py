@@ -3,11 +3,11 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from cutopt.defaults import DEFAULT_KERF, DEFAULT_STOCK_LENGTHS, DEFAULT_TIME_LIMIT
 from cutopt.errors import CutOptError
-from cutopt.get_solver import get_solver
-from cutopt.io import stock_for_sections
 from cutopt.metrics import Metrics
 from cutopt.models import Piece, Problem
+from cutopt.solve import solve
 
 from .serializers import SolveRequestSerializer, SolveResponseSerializer
 
@@ -41,10 +41,10 @@ class SolveView(APIView):
                             "section": "47x150 C24",
                         },
                     ],
-                    "stock_lengths": [2400, 3600, 4800, 6000],
-                    "kerf": 3,
+                    "stock_lengths": list(DEFAULT_STOCK_LENGTHS),
+                    "kerf": DEFAULT_KERF,
                     "solver": "cp_sat",
-                    "time_limit": 10,
+                    "time_limit": DEFAULT_TIME_LIMIT,
                 },
                 request_only=True,
             )
@@ -56,15 +56,11 @@ class SolveView(APIView):
         data = serializer.validated_data
         try:
             pieces = tuple(Piece(**piece) for piece in data["pieces"])
-            sections = {p.section for p in pieces}
-            stocks = stock_for_sections(sections, data["stock_lengths"])
-            problem = Problem(stock=stocks, kerf=data["kerf"], pieces=pieces)
-            solver = get_solver(data["solver"])
-            if data["solver"] == "cp_sat":
-                time_limit = data["time_limit"] / len(sections)
-                boards = solver(problem=problem, time_limit=time_limit)
-            else:
-                boards = solver(problem=problem)
+            problem = Problem.with_stock_lengths(pieces, data["stock_lengths"], data["kerf"])
+            # time_limit is a budget for the whole request, split between sections (decision 25)
+            sections = {piece.section for piece in problem.pieces}
+            time_limit = data["time_limit"] / len(sections)
+            boards = solve(problem, data["solver"], time_limit)
 
             metrics = Metrics.from_boards(boards)
         except CutOptError as error:
