@@ -1,5 +1,7 @@
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from typing import Self
 
 from .errors import CutOptError
 
@@ -54,6 +56,29 @@ class Problem:
     def __post_init__(self):
         if self.kerf < 0:
             raise CutOptError(f"kerf must be 0 or more, got {self.kerf}")
+
+    @classmethod
+    def with_stock_lengths(cls, pieces: Iterable[Piece], lengths: Iterable[int], kerf: int) -> Self:
+        """Build a Problem that offers every stock length in every section the pieces use.
+
+        Args:
+            pieces: The pieces to cut.
+            lengths: The stock lengths in mm, offered in every section.
+            kerf: The saw blade width in mm.
+
+        Returns:
+            The Problem. Sections are sorted, so the stock comes out in the same
+            order every time.
+        """
+        pieces = tuple(pieces)
+        lengths = tuple(lengths)
+        sections = sorted({piece.section for piece in pieces})
+        stock = tuple(
+            StockLength(section=section, length=length)
+            for section in sections
+            for length in lengths
+        )
+        return cls(stock=stock, kerf=kerf, pieces=pieces)
 
 
 @dataclass

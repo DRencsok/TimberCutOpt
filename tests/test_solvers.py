@@ -3,10 +3,9 @@ from helpers import SECTION1, SECTION2, assert_valid, make_problem, stock_length
 
 from cutopt.cp_sat import cp_sat
 from cutopt.errors import CutOptError, NoStockForSectionError, PieceTooLongError, UnknownSolverError
-from cutopt.get_solver import SOLVERS as VALID_SOLVERS
-from cutopt.get_solver import get_solver
 from cutopt.greedy import greedycut
 from cutopt.models import Piece, Problem, StockLength
+from cutopt.solve import solve
 
 # Solvers the shared tests below run against
 SOLVERS = [greedycut, cp_sat]
@@ -200,7 +199,22 @@ def test_fewer_boards_win_a_tie_after_shrinking(solver):
 
 
 def test_unknown_solver_raises():
-    name = "banana"
-    valid = ", ".join(VALID_SOLVERS)
-    with pytest.raises(UnknownSolverError, match=f"Solver named {name} is not valid, try {valid}"):
-        get_solver(name)
+    with pytest.raises(
+        UnknownSolverError, match="Solver named banana is not valid, try greedy, cp_sat"
+    ):
+        solve(make_problem(pieces=[(1000, 1)], stocks=[2400]), "banana")
+
+
+@pytest.mark.parametrize("name", ["greedy", "cp_sat"])
+def test_solve_runs_the_named_solver(name):
+    problem = make_problem(pieces=[(1200, 2), (2000, 1)], stocks=[2400])
+    result = solve(problem, name)
+    assert_valid(result, problem)
+    assert stock_lengths(result) == [2400, 2400]
+
+
+@pytest.mark.parametrize("name", ["greedy", "cp_sat"])
+def test_solve_accepts_a_time_limit_for_every_solver(name):
+    problem = make_problem(pieces=[(1200, 2)], stocks=[2400])
+    result = solve(problem, name, time_limit=1)
+    assert stock_lengths(result) == [2400]

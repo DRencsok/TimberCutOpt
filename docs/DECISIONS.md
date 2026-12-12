@@ -174,6 +174,8 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 
 **Trade-off:** The CLI has to know which solver takes which option. That's fine with two solvers.
 
+*Changed by decision 42: the core's `solve()` decides which solver takes `time_limit`, so the CLI passes it whatever the solver.*
+
 ## 17. Benchmark dependencies go in a `bench` extra
 **Context:** The benchmark needs a table library to collect results and a plotting library for the charts in the README.
 
@@ -500,3 +502,18 @@ Every one of the 18 problems bought exactly the same timber with both settings. 
 - **Proven gap after 30 s,** seed 0, before → after: 2.7 % → 2.7 % at 25 pieces, 2.2 % → 2.2 % at 50, 1.4 % → 1.4 % at 100, 1.3 % → 1.3 % at 500. The 1 % gap limit still never stops a large run early.
 
 So the weak bound did not come from the piece symmetry. It comes from the model itself: a relaxation that may cut pieces into fractions proves little more than "the total piece length has to fit", and boards of the same stock length are still interchangeable. The README's advice is unchanged: CP-SAT for small and medium cut lists, greedy for large ones.
+
+## 42. One `solve()` entry point in the core
+**Context:** `get_solver()` returned a solver function by name, but the CLI and the API view both still compared the name to decide whether to pass `time_limit` (decision 16). Both also built the `Problem` the same way (pieces → sections → stock for each section), and the default stock lengths, kerf and time limit were copied into the CLI, the serializer, the OpenAPI example and `cp_sat`.
+
+**Decision:**
+- `cutopt.solve.solve(problem, solver, time_limit=None)` runs the named solver. It passes `time_limit` only to `cp_sat`; greedy ignores it. An unknown name raises `UnknownSolverError`. No other code compares a solver name.
+- `Problem.with_stock_lengths(pieces, lengths, kerf)` offers every stock length in every section the pieces use, with the sections sorted. It replaces `io.stock_for_sections`, which did no I/O.
+- `DEFAULT_STOCK_LENGTHS`, `DEFAULT_KERF` and `DEFAULT_TIME_LIMIT` live in `cutopt.defaults`. `cp_sat`, the CLI, the serializer and the OpenAPI example use them.
+- The API still divides its `time_limit` budget by the number of sections before calling `solve()` (decision 25).
+
+**Alternatives:**
+- Keep `get_solver()` and give greedy a `time_limit` parameter it ignores. Rejected for the same reason as in decision 16: greedy would take an argument it never uses.
+- A table of solvers with a flag saying which options each one takes. Rejected: with two solvers an `if` per name is shorter and easier to read.
+
+**Trade-off:** Adding a solver now means editing `solve()` and `SOLVERS`, instead of one entry in a dictionary. The defaults live in the core even though only the entry points use the stock lengths and the kerf.

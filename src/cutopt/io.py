@@ -1,7 +1,7 @@
 import csv
 
 from .errors import CutOptError
-from .models import Piece, StockLength
+from .models import Piece
 
 REQUIRED = {"label", "length", "quantity", "section"}
 
@@ -55,9 +55,3 @@ def parse_stock(text) -> list[int]:
         raise CutOptError(f"Expected integers, got {text}") from None
     else:
         return stock_ints
-
-
-def stock_for_sections(sections, lengths):
-    return tuple(
-        StockLength(section=section, length=length) for section in sections for length in lengths
-    )

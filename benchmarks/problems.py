@@ -1,7 +1,7 @@
 import random
 from pathlib import Path
 
-from cutopt.io import read_cut_list, stock_for_sections
+from cutopt.io import read_cut_list
 from cutopt.models import Piece, Problem, StockLength
 
 STOCK = (2400, 3600, 4800, 6000)
@@ -23,8 +23,7 @@ def make_problem(pieces, stocks=STOCK, kerf=3, section="47x100 C24"):
 def _shed() -> Problem:
     """Load examples/shed.csv the same way the CLI does."""
     pieces = read_cut_list(SHED_CSV)
-    sections = {p.section for p in pieces}
-    return Problem(stock=stock_for_sections(sections, STOCK), kerf=3, pieces=pieces)
+    return Problem.with_stock_lengths(pieces, STOCK, kerf=3)
 
 
 def hardcoded_problems() -> dict[str, Problem]:

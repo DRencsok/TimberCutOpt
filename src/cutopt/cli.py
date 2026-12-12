@@ -6,16 +6,19 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from .defaults import DEFAULT_KERF, DEFAULT_STOCK_LENGTHS
 from .errors import CutOptError
-from .get_solver import SOLVERS, get_solver
-from .io import parse_stock, read_cut_list, stock_for_sections
+from .io import parse_stock, read_cut_list
 from .metrics import Metrics
 from .models import Problem
+from .solve import SOLVERS
+from .solve import solve as run_solver
 
 app = typer.Typer()
 console = Console()
 
-SOLVERS = ", ".join(SOLVERS)
+SOLVER_NAMES = ", ".join(SOLVERS)
+DEFAULT_STOCK_TEXT = ",".join(str(length) for length in DEFAULT_STOCK_LENGTHS)
 
 
 @app.callback()
@@ -31,10 +34,10 @@ def solve(
     ],
     stock: Annotated[
         str, typer.Option(help="Comma-separated stock lengths in mm")
-    ] = "2400,3600,4800,6000",
-    kerf: Annotated[int, typer.Option(help="Saw blade width in mm")] = 3,
+    ] = DEFAULT_STOCK_TEXT,
+    kerf: Annotated[int, typer.Option(help="Saw blade width in mm")] = DEFAULT_KERF,
     solver: Annotated[
-        str, typer.Option(help=f"Pick the solver from the available solvers: {SOLVERS}")
+        str, typer.Option(help=f"Pick the solver from the available solvers: {SOLVER_NAMES}")
     ] = "greedy",
     time_limit: Annotated[
         float | None,
@@ -51,15 +54,8 @@ def solve(
 
     try:
         pieces = read_cut_list(cut_list)
-        sections = {p.section for p in pieces}
-        lengths = parse_stock(stock)
-        stocks = stock_for_sections(sections, lengths)
-        solver_picked = get_solver(solver)
-        problem = Problem(stock=stocks, kerf=kerf, pieces=pieces)
-        if time_limit is not None and solver == "cp_sat":
-            boards = solver_picked(problem, time_limit)
-        else:
-            boards = solver_picked(problem)
+        problem = Problem.with_stock_lengths(pieces, parse_stock(stock), kerf)
+        boards = run_solver(problem, solver, time_limit)
         metrics = Metrics.from_boards(boards)
 
         # Print Tables of summary
