@@ -11,6 +11,19 @@ def _normalise_section(section: str) -> str:
     return re.sub(r"(?<=\d)X(?=\d)", "x", section)
 
 
+def _clean_section_and_length(item: "Piece | StockLength") -> None:
+    """Normalise a frozen item's section, then check its section and length.
+
+    Raises:
+        CutOptError: If the section is empty or the length is not above 0.
+    """
+    object.__setattr__(item, "section", _normalise_section(item.section))
+    if not item.section:
+        raise CutOptError("Section is a required field")
+    if item.length <= 0:
+        raise CutOptError(f"length: must be bigger than 0, got {item.length}")
+
+
 @dataclass(frozen=True)
 class Piece:
     section: str
@@ -19,12 +32,7 @@ class Piece:
     quantity: int = 1
 
     def __post_init__(self):
-        object.__setattr__(self, "section", _normalise_section(self.section))
-        if not self.section:
-            raise CutOptError("Section is a required field")
-
-        if self.length <= 0:
-            raise CutOptError(f"length: must be bigger than 0, got {self.length}")
+        _clean_section_and_length(self)
         if self.quantity <= 0:
             raise CutOptError(f"quantity: must be bigger than 0, got {self.quantity}")
 
@@ -33,16 +41,11 @@ class Piece:
 class StockLength:
     section: str
     length: int
+    # Not used yet: no solver limits how many boards of a length you can buy (#3)
     quantity: int | None = None
 
     def __post_init__(self):
-        object.__setattr__(self, "section", _normalise_section(self.section))
-        if not self.section:
-            raise CutOptError("Section is a required field")
-
-        if self.length <= 0:
-            raise CutOptError(f"length: must be bigger than 0, got {self.length}")
-
+        _clean_section_and_length(self)
         if self.quantity is not None and self.quantity <= 0:
             raise CutOptError(f"stock quantity: must be bigger than 0, got {self.quantity}")
 
