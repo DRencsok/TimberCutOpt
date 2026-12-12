@@ -517,3 +517,12 @@ So the weak bound did not come from the piece symmetry. It comes from the model 
 - A table of solvers with a flag saying which options each one takes. Rejected: with two solvers an `if` per name is shorter and easier to read.
 
 **Trade-off:** Adding a solver now means editing `solve()` and `SOLVERS`, instead of one entry in a dictionary. The defaults live in the core even though only the entry points use the stock lengths and the kerf.
+
+## 43. The shopping list is a sorted tuple of `ShoppingItem`
+**Context:** `Metrics.shopping_list` was a `dict[tuple[str, int], int]`, keyed by section and stock length. The frozen `Metrics` (decision 10) held a mutable, unordered value with no field names, so the CLI and the API view each sorted it and unpacked the tuple themselves.
+
+**Decision:** `Metrics.shopping_list` is a `tuple[ShoppingItem, ...]`. `ShoppingItem(section, length, quantity)` is a frozen dataclass. `Metrics.from_boards` sorts it by section, then length. The CLI loops over it as it is, and the API passes it straight to `ShoppingItemSerializer`.
+
+**Alternatives:** Keep the dict and sort it in one shared helper. Rejected: the value would still be mutable and unnamed, and every caller would have to remember to call the helper.
+
+**Trade-off:** Looking up one section and length now means a scan instead of a dict lookup. No caller does that, and the list has one entry per section and stock length.

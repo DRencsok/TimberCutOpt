@@ -81,8 +81,8 @@ def solve(
         table.add_column("Section")
         table.add_column("Length")
         table.add_column("Quantity")
-        for (section, length), qty in sorted(metrics.shopping_list.items()):
-            table.add_row(section, str(length), str(qty))
+        for item in metrics.shopping_list:
+            table.add_row(item.section, str(item.length), str(item.quantity))
 
         console.print(table)
 

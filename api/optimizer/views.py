@@ -11,44 +11,40 @@ from cutopt.solve import solve
 
 from .serializers import SolveRequestSerializer, SolveResponseSerializer
 
+GARDEN_SHED_EXAMPLE = {
+    "pieces": [
+        {
+            "label": "wall stud",
+            "length": 1950,
+            "quantity": 16,
+            "section": "47x100 C24",
+        },
+        {
+            "label": "nogging",
+            "length": 550,
+            "quantity": 12,
+            "section": "47x100 C24",
+        },
+        {
+            "label": "rafter",
+            "length": 2150,
+            "quantity": 7,
+            "section": "47x150 C24",
+        },
+    ],
+    "stock_lengths": list(DEFAULT_STOCK_LENGTHS),
+    "kerf": DEFAULT_KERF,
+    "solver": "cp_sat",
+    "time_limit": DEFAULT_TIME_LIMIT,
+}
+
 
 class SolveView(APIView):
     @extend_schema(
         summary="Optimise a cut list",
         request=SolveRequestSerializer,
         responses={200: SolveResponseSerializer, 400: OpenApiResponse(description="Invalid input")},
-        examples=[
-            OpenApiExample(
-                "Garden shed",
-                value={
-                    "pieces": [
-                        {
-                            "label": "wall stud",
-                            "length": 1950,
-                            "quantity": 16,
-                            "section": "47x100 C24",
-                        },
-                        {
-                            "label": "nogging",
-                            "length": 550,
-                            "quantity": 12,
-                            "section": "47x100 C24",
-                        },
-                        {
-                            "label": "rafter",
-                            "length": 2150,
-                            "quantity": 7,
-                            "section": "47x150 C24",
-                        },
-                    ],
-                    "stock_lengths": list(DEFAULT_STOCK_LENGTHS),
-                    "kerf": DEFAULT_KERF,
-                    "solver": "cp_sat",
-                    "time_limit": DEFAULT_TIME_LIMIT,
-                },
-                request_only=True,
-            )
-        ],
+        examples=[OpenApiExample("Garden shed", value=GARDEN_SHED_EXAMPLE, request_only=True)],
     )
     def post(self, request):
         serializer = SolveRequestSerializer(data=request.data)
@@ -61,24 +57,19 @@ class SolveView(APIView):
             sections = {piece.section for piece in problem.pieces}
             time_limit = data["time_limit"] / len(sections)
             boards = solve(problem, data["solver"], time_limit)
-
-            metrics = Metrics.from_boards(boards)
         except CutOptError as error:
             return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
-        else:
-            shopping_list = []
-            for (section, length), qty in sorted(metrics.shopping_list.items()):
-                shopping_list.append({"section": section, "length": length, "quantity": qty})
 
-            response = SolveResponseSerializer(
-                {
-                    "solver": data["solver"],
-                    "boards": boards,
-                    "shopping_list": shopping_list,
-                    "summary": metrics,
-                }
-            )
-            return Response(response.data)
+        metrics = Metrics.from_boards(boards)
+        response = SolveResponseSerializer(
+            {
+                "solver": data["solver"],
+                "boards": boards,
+                "shopping_list": metrics.shopping_list,
+                "summary": metrics,
+            }
+        )
+        return Response(response.data)
 
 
 # Ping the API when the frontend loads so the API starts to wake. Exclude the ping from requests

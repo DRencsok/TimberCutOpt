@@ -56,7 +56,7 @@ class BoardSerializer(serializers.Serializer):
     used_length = serializers.IntegerField()
 
 
-class ShoppingListItemSerializer(serializers.Serializer):
+class ShoppingItemSerializer(serializers.Serializer):
     section = serializers.CharField()
     length = serializers.IntegerField()
     quantity = serializers.IntegerField()
@@ -73,5 +73,5 @@ class SummarySerializer(serializers.Serializer):
 class SolveResponseSerializer(serializers.Serializer):
     solver = serializers.ChoiceField(choices=list(SOLVERS))
     boards = BoardSerializer(many=True)
-    shopping_list = ShoppingListItemSerializer(many=True)
+    shopping_list = ShoppingItemSerializer(many=True)
     summary = SummarySerializer()
