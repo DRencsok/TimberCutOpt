@@ -7,7 +7,7 @@ from cutopt.solve import SOLVERS
 
 class PieceSerializer(serializers.Serializer):
     label = serializers.CharField(max_length=200)
-    length = serializers.IntegerField(min_value=1, max_value=20000)
+    length = serializers.IntegerField(min_value=1, max_value=settings.CUTOPT_MAX_LENGTH)
     quantity = serializers.IntegerField(
         default=1, min_value=1, max_value=settings.CUTOPT_MAX_PIECES
     )
@@ -17,7 +17,7 @@ class PieceSerializer(serializers.Serializer):
 class SolveRequestSerializer(serializers.Serializer):
     pieces = PieceSerializer(many=True, max_length=settings.CUTOPT_MAX_PIECES)
     stock_lengths = serializers.ListField(
-        child=serializers.IntegerField(min_value=1, max_value=20000),
+        child=serializers.IntegerField(min_value=1, max_value=settings.CUTOPT_MAX_LENGTH),
         default=DEFAULT_STOCK_LENGTHS,
         allow_empty=False,
         max_length=settings.CUTOPT_MAX_STOCK_COUNT,
@@ -33,13 +33,13 @@ class SolveRequestSerializer(serializers.Serializer):
     )
 
     def validate_pieces(self, value):
+        if not value:
+            raise serializers.ValidationError("Your cut list is empty. Add at least one piece")
         total = sum(piece["quantity"] for piece in value)
         if total > settings.CUTOPT_MAX_PIECES:
             raise serializers.ValidationError(
                 f"Your cut list exceeded the maximum capacity of {settings.CUTOPT_MAX_PIECES}"
             )
-        if not value:
-            raise serializers.ValidationError("Your cut list is empty. Add at least one piece")
         return value
 
 

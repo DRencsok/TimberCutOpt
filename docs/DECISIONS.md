@@ -276,7 +276,7 @@ Calling greedy also validates the input, so both solvers raise the same errors.
 ## 26. API input is capped
 **Context:** The API is public. `quantity` is expanded into single pieces before solving, and the CP-SAT model grows with pieces × boards. Without limits, a single request with `"quantity": 1000000000` uses up a worker's memory or blocks it for a long time, and the time limit doesn't help, because expanding the pieces and building the model happen before the solver starts.
 
-**Decision:** The API serializers reject requests with more than 500 pieces in total after expanding quantities, more than 10 stock lengths, lengths over 20000 mm or a kerf over 20. The piece and stock-length caps are settings (`CUTOPT_MAX_PIECES`, `CUTOPT_MAX_STOCK_COUNT`) read from environment variables, so they can be changed on the server without a code change. Like the time limit, the caps live in the API, not in the core or the CLI.
+**Decision:** The API serializers reject requests with more than 500 pieces in total after expanding quantities, more than 10 stock lengths, lengths over 20000 mm or a kerf over 20. The piece, stock-length and length caps are settings (`CUTOPT_MAX_PIECES`, `CUTOPT_MAX_STOCK_COUNT`, `CUTOPT_MAX_LENGTH`) read from environment variables, so they can be changed on the server without a code change. Like the time limit, the caps live in the API, not in the core or the CLI.
 
 **Alternatives:**
 - No caps, rely on the time limit. Rejected: the time limit doesn't cover expanding the pieces or building the model.

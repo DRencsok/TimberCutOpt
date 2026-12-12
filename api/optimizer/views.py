@@ -72,8 +72,13 @@ class SolveView(APIView):
         return Response(response.data)
 
 
-# Ping the API when the frontend loads so the API starts to wake. Exclude the ping from requests
 class HealthView(APIView):
+    """Answer the frontend's health check, sent on page load and with every plan.
+
+    The first check starts waking the API. Not throttled, so health checks
+    never use up a visitor's solve requests (decision 38).
+    """
+
     throttle_classes = []
 
     @extend_schema(exclude=True)
