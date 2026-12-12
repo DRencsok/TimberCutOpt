@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
-  TimberCut: static page (issue #10). HTML and CSS only; the JavaScript comes
-  in issues #11 to #16 and hooks into the ids and data- attributes listed here.
+  TimberCut: static page (issue #10). The JavaScript in main.js hooks into
+  the ids, data- attributes and templates listed here.
   Class names are for CSS only. JavaScript uses ids, data- attributes and the
   templates below, and never writes or queries a class name, so the look can
   change without breaking the behaviour, and the other way round (decision 30).
@@ -15,6 +15,7 @@
       #section-options       <datalist> for the section inputs
       #stock-lengths         holds the stock length chips
       #stock-add-input       the "add a length" number input
+      #delete-all-stock      the "Clear All" button, removes every stock length
       #stock-message         message slot under the chips, hidden
       #kerf-value            the number in "3 mm saw cut"
       #plan-button           the "Plan cuts" submit button
@@ -40,7 +41,7 @@
       #retry-seconds         the countdown number
       #state-server-error    data-state="server-error"
 
-  TEMPLATES (clone with template.content.cloneNode(true))
+  TEMPLATES (clone with template.content.firstElementChild.cloneNode(true))
       #piece-row-template    one cut list row
       #stock-chip-template   one stock length chip
       #plan-section-template one section heading with an empty stack list
