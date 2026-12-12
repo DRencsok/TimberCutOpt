@@ -32,6 +32,7 @@ jobs:
                     backend:
                       - "**"
                       - "!frontend/**"
+                      - "!**/CLAUDE.md"
                       - "!docs/**"
                       - "!README.md"
 
