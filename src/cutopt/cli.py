@@ -8,7 +8,7 @@ from rich.table import Table
 
 from .defaults import DEFAULT_KERF, DEFAULT_STOCK_LENGTHS
 from .errors import CutOptError
-from .io import parse_stock, read_cut_list
+from .io import parse_stock, read_cut_list, write_plan_csv
 from .metrics import Metrics
 from .models import Problem
 from .solve import SOLVERS
@@ -19,6 +19,7 @@ console = Console()
 
 SOLVER_NAMES = ", ".join(SOLVERS)
 DEFAULT_STOCK_TEXT = ",".join(str(length) for length in DEFAULT_STOCK_LENGTHS)
+
 
 
 @app.callback()
@@ -46,6 +47,14 @@ def solve(
             help="Time limit for the cp_sat solver in seconds (cp_sat only, ignored by greedy)",
         ),
     ] = None,
+    plan_csv: Annotated[
+        Path | None,
+        typer.Option(help="Path to where to save the cutting plan csv file"),
+    ] = None,
+    shopping_csv: Annotated[
+        Path | None,
+        typer.Option(help="Path to where to save the shopping list csv file"),
+    ] = None,
 ):
     """Optimise a cut list and print the cutting plan, shopping list and summary.
 
@@ -64,6 +73,13 @@ def solve(
     _print_plan(boards)
     _print_shopping_list(metrics)
     _print_summary(metrics)
+
+    if plan_csv:
+        write_plan_csv(boards, plan_csv)
+    #if shopping_csv:
+        #write_shopping_csv(metrics.shopping_list, shopping_csv)
+
+    print(boards[0:1])
 
 
 def _print_plan(boards):

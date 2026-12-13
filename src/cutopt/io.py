@@ -4,6 +4,7 @@ from .errors import CutOptError
 from .models import Piece
 
 REQUIRED = {"label", "length", "quantity", "section"}
+PLAN_COLUMNS = ("board", "section", "stock_length", "label", "length", "offcut")
 
 
 def read_cut_list(path) -> tuple[Piece, ...]:
@@ -29,6 +30,24 @@ def read_cut_list(path) -> tuple[Piece, ...]:
                 raise CutOptError(f"row {i}: {error}") from None
             pieces.append(piece)
         return tuple(pieces)
+
+
+def write_plan_csv(boards, path) -> None:
+    with open(path, "w", newline="", encoding="utf-8-sig") as csvfile:
+        writer = csv.DictWriter(csvfile, fieldnames=PLAN_COLUMNS)
+        writer.writeheader()
+        for board_id, board in enumerate(boards, start=1):
+            for cut_number, cut in enumerate(board.cuts, start=1):
+                row = {
+                    "board": board_id,
+                    "section": board.section,
+                    "stock_length": board.stock_length,
+                    "label": cut.label,
+                    "length": cut.length,
+                }
+                if cut_number == 1:
+                    row["offcut"] = board.offcut
+                writer.writerow(row)
 
 
 def _cell(row, field, row_number) -> str:
