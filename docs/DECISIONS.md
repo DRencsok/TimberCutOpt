@@ -528,10 +528,10 @@ So the weak bound did not come from the piece symmetry. It comes from the model 
 **Trade-off:** Looking up one section and length now means a scan instead of a dict lookup. No caller does that, and the list has one entry per section and stock length.
 
 ## 44. The CLI writes the cut plan and the shopping list as two CSV files
-**Context:** The CLI printed the plan and could write JSON, but a spreadsheet or the timber yard needs CSV (#19). The cut plan and the shopping list have different columns, and the frontend's CSV export will use the same format as the CLI.
+**Context:** The CLI only printed the plan, but a spreadsheet or the timber yard needs CSV (#19). The cut plan and the shopping list have different columns, and the frontend's CSV export will use the same format as the CLI.
 
 **Decision:**
-- Two options, `--plan-csv PATH` and `--shopping-csv PATH`. Each writes one file, and only when it is given. A relative path is relative to the folder the command runs in.
+- Two options, `--plan-csv PATH` and `--shopping-csv PATH`. Each writes one file, and only when it is given. A relative path is relative to the folder the command runs in. A path without an extension gets `.csv`. An existing file is replaced without asking.
 - **Cut plan:** `board,section,stock_length,label,length,offcut`, one row per cut. `board` counts from 1 in the same order as the printed plan, so a board's rows share its number.
 - `offcut` appears only on the first row of each board and is empty on the others. `section` and `stock_length` repeat on every row.
 - **Shopping list:** `section,length,quantity`, one row per `ShoppingItem`, in the order of `Metrics.shopping_list` (decision 43).

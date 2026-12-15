@@ -8,7 +8,7 @@ from rich.table import Table
 
 from .defaults import DEFAULT_KERF, DEFAULT_STOCK_LENGTHS
 from .errors import CutOptError
-from .io import parse_stock, read_cut_list, write_plan_csv
+from .io import parse_stock, read_cut_list, write_plan_csv, write_shopping_csv
 from .metrics import Metrics
 from .models import Problem
 from .solve import SOLVERS
@@ -19,7 +19,6 @@ console = Console()
 
 SOLVER_NAMES = ", ".join(SOLVERS)
 DEFAULT_STOCK_TEXT = ",".join(str(length) for length in DEFAULT_STOCK_LENGTHS)
-
 
 
 @app.callback()
@@ -49,17 +48,27 @@ def solve(
     ] = None,
     plan_csv: Annotated[
         Path | None,
-        typer.Option(help="Path to where to save the cutting plan csv file"),
+        typer.Option(help="Path to where to save the cutting plan csv file", dir_okay=False),
     ] = None,
     shopping_csv: Annotated[
         Path | None,
-        typer.Option(help="Path to where to save the shopping list csv file"),
+        typer.Option(help="Path to where to save the shopping list csv file", dir_okay=False),
     ] = None,
 ):
     """Optimise a cut list and print the cutting plan, shopping list and summary.
 
     Stock lengths apply to every section in the cut list.
     """
+    if plan_csv:
+        plan_csv = _with_csv_suffix(plan_csv)
+    if shopping_csv:
+        shopping_csv = _with_csv_suffix(shopping_csv)
+
+    paths = [path.resolve() for path in (cut_list, plan_csv, shopping_csv) if path]
+    if len(set(paths)) < len(paths):
+        raise typer.BadParameter(
+            "The cut list, --plan-csv and --shopping-csv must be different files."
+        )
 
     try:
         pieces = read_cut_list(cut_list)
@@ -74,12 +83,16 @@ def solve(
     _print_shopping_list(metrics)
     _print_summary(metrics)
 
-    if plan_csv:
-        write_plan_csv(boards, plan_csv)
-    #if shopping_csv:
-        #write_shopping_csv(metrics.shopping_list, shopping_csv)
-
-    print(boards[0:1])
+    try:
+        if plan_csv:
+            write_plan_csv(boards, plan_csv)
+            _print_saved("cutting plan", plan_csv)
+        if shopping_csv:
+            write_shopping_csv(metrics.shopping_list, shopping_csv)
+            _print_saved("shopping list", shopping_csv)
+    except OSError as e:
+        console.print(f"[bold red]Error could not save the file: {e} [/bold red]")
+        raise typer.Exit(code=1) from None
 
 
 def _print_plan(boards):
@@ -142,6 +155,16 @@ def _format_cuts(board):
         else:
             parts.append(f"{label} {length} x{count}")
     return ", ".join(parts)
+
+
+def _print_saved(name, path):
+    console.print(f"Saved the {name} to {path.resolve()}", soft_wrap=True, markup=False)
+
+
+def _with_csv_suffix(path):
+    if path.suffix == "":
+        return path.with_suffix(".csv")
+    return path
 
 
 if __name__ == "__main__":

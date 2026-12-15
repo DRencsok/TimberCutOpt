@@ -5,6 +5,7 @@ from .models import Piece
 
 REQUIRED = {"label", "length", "quantity", "section"}
 PLAN_COLUMNS = ("board", "section", "stock_length", "label", "length", "offcut")
+SHOPPING_LIST_COLUMNS = ("section", "length", "quantity")
 
 
 def read_cut_list(path) -> tuple[Piece, ...]:
@@ -48,6 +49,16 @@ def write_plan_csv(boards, path) -> None:
                 if cut_number == 1:
                     row["offcut"] = board.offcut
                 writer.writerow(row)
+
+
+def write_shopping_csv(shopping_list, path) -> None:
+    with open(path, "w", newline="", encoding="utf-8-sig") as csvfile:
+        writer = csv.DictWriter(csvfile, fieldnames=SHOPPING_LIST_COLUMNS)
+        writer.writeheader()
+        for item in shopping_list:
+            writer.writerow(
+                {"section": item.section, "length": item.length, "quantity": item.quantity}
+            )
 
 
 def _cell(row, field, row_number) -> str:

@@ -107,6 +107,35 @@ $ cutopt solve examples/shed.csv
 `--solver cp_sat` switches to the exact solver. It stops after 10 s by default (change it with
 `--time-limit`) and returns the best plan found so far. `cutopt solve --help` lists all options.
 
+To open the results in a spreadsheet, save them as CSV with `--plan-csv`, `--shopping-csv` or
+both:
+
+```
+$ cutopt solve examples/shed.csv --plan-csv plan.csv --shopping-csv shopping.csv
+```
+
+`plan.csv` has one row per cut. The offcut is only on the first row of each board:
+
+```csv
+board,section,stock_length,label,length,offcut
+1,47x150 C24,4800,rafter,2150,494
+1,47x150 C24,4800,rafter,2150,
+2,47x150 C24,4800,rafter,2150,494
+...
+```
+
+`shopping.csv` is the list for the timber yard:
+
+```csv
+section,length,quantity
+47x100 C24,3600,1
+47x100 C24,6000,6
+47x150 C24,2400,1
+47x150 C24,4800,3
+```
+
+If a file with that name already exists, it is replaced. A name without an extension gets `.csv`.
+
 ## Running it locally
 
 Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/).
