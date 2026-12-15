@@ -526,3 +526,22 @@ So the weak bound did not come from the piece symmetry. It comes from the model 
 **Alternatives:** Keep the dict and sort it in one shared helper. Rejected: the value would still be mutable and unnamed, and every caller would have to remember to call the helper.
 
 **Trade-off:** Looking up one section and length now means a scan instead of a dict lookup. No caller does that, and the list has one entry per section and stock length.
+
+## 44. The CLI writes the cut plan and the shopping list as two CSV files
+**Context:** The CLI only printed the plan, but a spreadsheet or the timber yard needs CSV (#19). The cut plan and the shopping list have different columns, and the frontend's CSV export will use the same format as the CLI.
+
+**Decision:**
+- Two options, `--plan-csv PATH` and `--shopping-csv PATH`. Each writes one file, and only when it is given. A relative path is relative to the folder the command runs in. A path without an extension gets `.csv`. An existing file is replaced without asking.
+- **Cut plan:** `board,section,stock_length,label,length,offcut`, one row per cut. `board` counts from 1 in the same order as the printed plan, so a board's rows share its number.
+- `offcut` appears only on the first row of each board and is empty on the others. `section` and `stock_length` repeat on every row.
+- **Shopping list:** `section,length,quantity`, one row per `ShoppingItem`, in the order of `Metrics.shopping_list` (decision 43).
+- Both files are written with Python's `csv` module, in UTF-8-SIG for better readability using BOM in Excel, with a header row. The summary is not exported: it is a handful of totals that follow from the plan.
+
+**Alternatives:**
+- One file with both tables. Rejected: a CSV holds one table, and a mixed file can be neither read back with `csv.DictReader` nor sorted in a spreadsheet.
+- One option with `--format plan|shopping`. Rejected: writing both files would need two runs of the solver.
+- Repeat the offcut on every row of its board. Rejected: summing the column in a spreadsheet would count each offcut once per cut.
+- One row per board, with its cuts joined into one cell as in the printed plan. Rejected: a spreadsheet could not sort, filter or sum the cuts.
+- Ask on the terminal whether to save. Rejected: it blocks scripts and tests.
+
+**Trade-off:** A cut plan row sorted or filtered away from its board's first row shows no offcut. Summing the `offcut` column gives the total offcut, which is less than the summary's waste: waste also counts the kerf.
