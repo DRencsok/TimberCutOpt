@@ -20,6 +20,7 @@ const MAX_TICKED = 10;
 const MAX_STOCK_BOXES = 20;
 const MAX_STOCK_LENGTH = 20000;
 const DEFAULT_KERF = 3;
+const LONG_CUT_LIST = 50;
 
 const STORAGE_KEY = "timbercut.cutlist";
 const RESULT_KEY = "timbercut.result";
@@ -43,6 +44,7 @@ const stateInvalid = document.getElementById("state-invalid");
 const stateInvalidList = document.getElementById("invalid-messages");
 const planForm = document.getElementById("plan-form");
 const kerfValue = document.getElementById("kerf-value");
+const solverNote = document.getElementById("solver-note");
 // result
 const planSections = document.getElementById("plan-sections");
 const planSectionTemplate = document.getElementById("plan-section-template");
@@ -96,11 +98,16 @@ function loadExample() {
     fillStock(newChip(), stock);
   }
   syncStockControls();
+  syncSolverNote();
 }
 
 // Counters ***********
 function rowCount() {
   return cutList.querySelectorAll("[data-piece-row]").length;
+}
+
+function pieceCount() {
+  return readRows().reduce((sum, piece) => sum + Number(piece.quantity), 0);
 }
 
 function stockCount() {
@@ -167,6 +174,11 @@ function syncRowControls() {
     button.disabled = count >= MAX_ROWS;
   });
   syncPlanButton();
+  syncSolverNote();
+}
+
+function syncSolverNote() {
+  solverNote.hidden = pieceCount() <= LONG_CUT_LIST;
 }
 
 // Cutting plan input: stock ******************************
@@ -505,6 +517,7 @@ cutList.addEventListener("input", (event) => {
   clearFieldError(event.target);
   saveCutList();
   syncPlanButton();
+  syncSolverNote();
 });
 
 planForm.addEventListener("change", (event) => {
@@ -620,6 +633,7 @@ if (saved.pieces.length > 0) {
   addRow(false);
 }
 syncStockControls();
+syncSolverNote();
 
 const savedResult = loadResult();
 if (savedResult) {
