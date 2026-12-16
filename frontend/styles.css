@@ -260,10 +260,14 @@ button {
    3. LAYOUT
    ========================================================================== */
 
+/* A column at least as tall as the window, so the footer can sit at the
+   bottom of it when the content is short. */
 .page {
+  display: flex;
+  flex-direction: column;
   max-width: var(--page-max);
   min-height: 100vh;
-  padding: var(--space-8) var(--page-pad) var(--space-10);
+  padding: var(--space-8) var(--page-pad);
 }
 
 /* The shared layout: children one under the other, spaced by --gap. A
@@ -284,6 +288,7 @@ button {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-9);
   align-items: start;
+  margin-bottom: var(--space-9);
 }
 
 @media (min-width: 70rem) {
@@ -969,6 +974,17 @@ button {
 
 .progress::-moz-progress-bar {
   background: var(--color-ink);
+}
+
+/* --- Footer ---------------------------------------------------------------- */
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4) var(--space-7);
+  /* Takes the free height of the page, which pushes the footer down. */
+  margin-top: auto;
 }
 
 

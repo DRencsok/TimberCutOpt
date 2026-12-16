@@ -17,9 +17,9 @@
       #stock-add-input       the "add a length" number input
       #delete-all-stock      the "Clear All" button, removes every stock length
       #stock-message         message slot under the chips, hidden
+      #solver-note           note under Thorough for a long cut list, hidden
       #kerf-value            the number in "3 mm saw cut"
       #plan-button           the "Plan cuts" submit button
-      #api-docs-link         links the api docs from the JS
     Output
       #output                the right column
       #results               data-state="results"
@@ -40,6 +40,8 @@
       #state-rate-limit      data-state="rate-limit"
       #retry-seconds         the countdown number
       #state-server-error    data-state="server-error"
+    Footer
+      #api-docs-link         the JavaScript sets its href from API_URL
 
   TEMPLATES (clone with template.content.firstElementChild.cloneNode(true))
       #piece-row-template    one cut list row
@@ -116,7 +118,6 @@
 
   <header class="masthead">
     <h1 class="masthead__brand">TimberCut</h1>
-    <a class="link" id="api-docs-link">API docs</a>
   </header>
 
   <main class="workbench">
@@ -203,7 +204,7 @@
           <label class="field column addrow__field"><span class="label field__label">Add a length, mm</span>
             <input class="input input--num" id="stock-add-input" type="number" min="1" max="20000" step="1" inputmode="numeric"></label>
           <button class="button button--quiet" type="button" data-action="add-stock">Add</button>
-          <button class="button button--quiet" type="button" id="delete-all-stock">Clear All</button>
+          <button class="button button--quiet" type="button" id="delete-all-stock">Clear all</button>
         </div>
       </fieldset>
 
@@ -216,6 +217,7 @@
           <span><span class="choice__name">Quick</span> greedy, instant</span></label>
         <label class="choice"><input class="choice__input" type="radio" name="solver" value="cp_sat" checked>
           <span><span class="choice__name">Thorough</span> CP-SAT, up to 10 s</span></label>
+        <p class="note" id="solver-note" role="status" hidden>Over 50 pieces, Thorough usually takes 10 s and saves about 1%.</p>
       </fieldset>
 
       <div class="planner__group column">
@@ -331,6 +333,7 @@
       <section class="state column ruled" id="state-empty" data-state="empty" hidden>
         <h2 class="statement">Add your first piece and click Plan cuts to see what to buy.</h2>
         <button class="button" type="button" data-action="add-piece">Add piece</button>
+        <p class="state__help">Enter the pieces you need and the stock lengths your yard sells. TimberCut shows which boards to buy and how to cut them, with as little waste as possible.</p>
       </section>
 
       <section class="state column ruled" id="state-waking" data-state="waking" role="status" hidden>
@@ -366,6 +369,11 @@
 
     </div>
   </main>
+
+  <footer class="footer ruled">
+    <a class="link" id="api-docs-link" target="_blank" rel="noopener">API docs</a>
+    <a class="link" href="https://github.com/DRencsok/TimberCutOpt" target="_blank" rel="noopener">GitHub</a>
+  </footer>
 
 </body>
 </html>
