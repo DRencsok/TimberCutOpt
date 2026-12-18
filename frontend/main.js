@@ -1,4 +1,5 @@
 import { API_URL } from "./config.js";
+import { FIELDS, parseCsv, validateRecords } from "./csv.js";
 
 // Wake up call *******************************************
 const HEALTH_TIMEOUT_MS = 2000;
@@ -25,7 +26,6 @@ const LONG_CUT_LIST = 50;
 const STORAGE_KEY = "timbercut.cutlist";
 const RESULT_KEY = "timbercut.result";
 
-const FIELDS = ["label", "length", "quantity", "section"];
 const SOLVERS = ["greedy", "cp_sat"];
 
 // Page elements ******************************************
@@ -69,6 +69,8 @@ const retrySeconds = document.getElementById("retry-seconds");
 const solveCounter = document.getElementById("solve-counter");
 const solveProgress = document.getElementById("solve-progress");
 const noPlanMessage = document.getElementById("no-plan-message");
+// files
+const csvFile = document.getElementById("csv-file");
 
 // Examples ***********************************************
 const pieceExamples = [
@@ -605,6 +607,23 @@ planForm.addEventListener("submit", async (event) => {
   }
 });
 
+csvFile.addEventListener("change", async () => {
+  const selectedFile = csvFile.files[0];
+  if (!selectedFile) {
+    return;
+  }
+  const textContent = await selectedFile.text();
+  csvFile.value = "";
+
+  const records = parseCsv(textContent);
+  const { pieces, errors } = validateRecords(records, MAX_ROWS);
+  console.log(errors); //Don't forget to remove
+  showInvalid(errors);
+  if (errors.length > 0) return;
+
+  console.log(pieces);
+});
+s;
 // Page start: runs once on load **************************
 kerfValue.textContent = DEFAULT_KERF;
 docsLink.href = `${API_URL}/api/docs/`;
