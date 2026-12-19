@@ -617,13 +617,16 @@ csvFile.addEventListener("change", async () => {
 
   const records = parseCsv(textContent);
   const { pieces, errors } = validateRecords(records, MAX_ROWS);
-  console.log(errors); //Don't forget to remove
   showInvalid(errors);
   if (errors.length > 0) return;
-
-  console.log(pieces);
+  cutList.replaceChildren();
+  for (const piece of pieces) {
+    fillRow(addRow(false), piece);
+  }
+  syncRowControls();
+  saveCutList();
 });
-s;
+
 // Page start: runs once on load **************************
 kerfValue.textContent = DEFAULT_KERF;
 docsLink.href = `${API_URL}/api/docs/`;

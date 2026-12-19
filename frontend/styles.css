@@ -250,7 +250,8 @@ button {
 /* One focus ring for everything: heavy black, set off from the control so
    it also shows around a black button. */
 :focus-visible,
-.chip__input:focus-visible + .chip__face {
+.chip__input:focus-visible + .chip__face,
+.filepick__input:focus-visible + .filepick__face {
   outline: var(--line-heavy) solid var(--color-ink);
   outline-offset: var(--space-1);
 }
@@ -508,6 +509,15 @@ button {
   font-family: var(--font-display);
   font-size: var(--text-7);
   font-weight: var(--weight-bold);
+}
+
+/* --- File pick: a file input that looks like a button --------------------
+   The browser's own file button can't be styled to match, so the input is
+   hidden visually and the .button beside it, in the same label, opens it. */
+
+.filepick {
+  display: inline-flex;
+  position: relative;
 }
 
 /* --- Cut list ------------------------------------------------------------
