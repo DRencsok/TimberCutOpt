@@ -13,6 +13,7 @@
       #invalid-messages      <ul> in the banner, one <li> per message
       #cut-list              <ul> of piece rows
       #section-options       <datalist> for the section inputs
+      #csv-file              the "Import CSV" file input (listen for "change")
       #stock-lengths         holds the stock length chips
       #stock-add-input       the "add a length" number input
       #delete-all-stock      the "Clear All" button, removes every stock length
@@ -184,6 +185,7 @@
         <div class="planner__actions">
           <button class="button button--link" type="button" data-action="add-piece">Add piece</button>
           <button class="button button--link" type="button" data-action="load-example">Load example</button>
+          <label class="filepick"><input class="filepick__input visually-hidden" type="file" id="csv-file" accept=".csv,text/csv"><span class="button button--link filepick__face">Import CSV</span></label>
         </div>
       </section>
 
