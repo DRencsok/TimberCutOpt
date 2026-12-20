@@ -41,14 +41,9 @@ class Piece:
 class StockLength:
     section: str
     length: int
-    # Not used yet: no solver limits how many boards of a length you can buy (#3)
-    quantity: int | None = None
 
     def __post_init__(self):
         _clean_section_and_length(self)
-        if self.quantity is not None and self.quantity <= 0:
-            raise CutOptError(f"stock quantity: must be bigger than 0, got {self.quantity}")
-
 
 @dataclass(frozen=True)
 class Problem:
