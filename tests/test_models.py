@@ -38,28 +38,21 @@ def test_negative_quantity_piece():
 
 def test_zero_length_stock():
     with pytest.raises(CutOptError, match="must be bigger than 0, got 0"):
-        StockLength(section=SECTION, length=0, quantity=1)
+        StockLength(section=SECTION, length=0)
 
 
 def test_negative_kerf_problem():
     with pytest.raises(CutOptError, match="kerf must be 0 or more, got -1"):
         Problem(
-            stock=(StockLength(section=SECTION, length=2000, quantity=1),),
+            stock=(StockLength(section=SECTION, length=2000),),
             kerf=-1,
-            pieces=(Piece(section=SECTION, label="stud", length=1950, quantity=1),),
+            pieces=(Piece(section=SECTION, label="stud", length=1950),),
         )
 
 
-def test_negative_or_zero_stock_length():
-    with pytest.raises(CutOptError, match="stock quantity: must be bigger than 0, got -1"):
-        StockLength(section=SECTION, length=1550, quantity=-1)
-    with pytest.raises(CutOptError, match="stock quantity: must be bigger than 0, got 0"):
-        StockLength(section=SECTION, length=1550, quantity=0)
-
-
-def test_unlimited_stock_quantity_is_valid():
-    stock = StockLength(section=SECTION, length=2400)
-    assert stock.quantity is None
+def test_negative_stock_length():
+    with pytest.raises(CutOptError, match="must be bigger than 0, got -1"):
+        StockLength(section=SECTION, length=-1)
 
 
 def test_offcut_loses_one_kerf_to_the_last_cut():

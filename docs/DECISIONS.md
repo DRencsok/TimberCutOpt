@@ -545,3 +545,14 @@ So the weak bound did not come from the piece symmetry. It comes from the model 
 - Ask on the terminal whether to save. Rejected: it blocks scripts and tests.
 
 **Trade-off:** A cut plan row sorted or filtered away from its board's first row shows no offcut. Summing the `offcut` column gives the total offcut, which is less than the summary's waste: waste also counts the kerf.
+
+## 45. Stock lengths are shared by all sections
+**Context:** Timber merchants don't stock every section in every length: `47x100 C24` may come in 2400–6000 mm while `47x200 C24` only comes in 3600 and 4800 mm. The core can already model this, because every `StockLength` has a `section`. The question was whether the CLI, the API and the frontend should let the user enter stock lengths per section (#1), and later how many boards of each length are available (#3).
+
+**Decision:** One list of stock lengths applies to every section in the cut list. `Problem.with_stock_lengths()` offers each length in each section the pieces use. Pieces keep their section, because pieces of different sections can never share a board (decision 4). Only the stock list is shared. `StockLength` has no `quantity` field: no solver read it.
+
+**Alternatives:**
+- Stock lengths per section (#1). Rejected: the user would have to enter which lengths each section comes in, on top of the cut list. In the frontend this turns one row of stock-length chips into a set of chips per section, a much more complicated form for a case most jobs don't have.
+- Stock quantity limits per section and length (#3). Rejected: this is the merchant's inventory data. The person planning a job doesn't have it and won't type it in. It only pays off when the stock data comes from a supplier automatically.
+
+**Trade-off:** When a section isn't sold in every length, the user has to pick only the lengths that all sections come in, or run the CLI once per section with a different `--stock`. The plan can then use slightly more timber than necessary, but it never asks for a board that doesn't exist. If supplier stock data ever becomes available, per-section stock can come back without changing the solvers, because the core already gives every `StockLength` a `section`. The unused `quantity` field was removed and would come back with #3.
