@@ -7,6 +7,9 @@
   change without breaking the behaviour, and the other way round (decision 30).
 
   IDS
+    Masthead
+      #reset-all             the "Reset all" button: clears the saved cut list
+                             and plan, then reloads
     Form
       #plan-form             the whole form (listen for "submit" here)
       #state-invalid         banner above the cut list, hidden
@@ -124,6 +127,7 @@
 
   <header class="masthead">
     <h1 class="masthead__brand">TimberCut</h1>
+    <button class="button button--quiet" type="button" id="reset-all">Reset all</button>
     <!-- The empty state. Shown while the form is in the middle (decision 46). -->
     <div class="masthead__intro">
       <h2 class="statement masthead__title">Add your first piece and click Plan cuts to see what to buy.</h2>

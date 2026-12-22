@@ -71,6 +71,8 @@ const solveProgress = document.getElementById("solve-progress");
 const noPlanMessage = document.getElementById("no-plan-message");
 // files
 const csvFile = document.getElementById("csv-file");
+// masthead
+const resetAll = document.getElementById("reset-all");
 
 // Examples ***********************************************
 const pieceExamples = [
@@ -536,6 +538,19 @@ chipLength.addEventListener("keydown", (event) => {
 });
 
 stockLengthList.addEventListener("change", syncStockControls);
+
+// Start over: only the two keys this page writes, so nothing else stored
+// under the same address is lost.
+resetAll.addEventListener("click", () => {
+  if (!confirm("Clear the cut list and the plan?")) return;
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(RESULT_KEY);
+  } catch {
+    // Storage blocked: there is nothing saved to clear.
+  }
+  location.reload();
+});
 
 deleteStocks.addEventListener("click", () => {
   stockLengthList.replaceChildren();
