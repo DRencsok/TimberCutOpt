@@ -127,13 +127,27 @@
   --measure-form: 28.75rem;
   --measure-headline: 24ch;
   --measure-text: 34rem;
+  --measure-intro: 39rem;    /* the intro's help text in two lines */
   --width-length: 4.75rem;   /* fits "20000" */
   --width-qty: 3.5rem;       /* fits "500" */
   --width-section: 8.5rem;   /* fits "47x100 C24" beside the datalist arrow */
   --width-add: 9rem;
   --width-chip: 4.75rem;     /* fits "20000" in a chip */
 
-  /* Responsive tokens: phone values here, changed once at 30rem below. */
+  /* The form box before the first plan (decision 46). */
+  --box-drop: 5rem;          /* the centered box sits this far down, under the intro */
+  --space-intro-side: 8rem;  /* keeps the intro clear of the wordmark and Reset all */
+
+  /* Motion: the form box moving to the left column. */
+  --duration-move: 800ms;
+  --ease-move: cubic-bezier(0.65, 0, 0.2, 1);    /* quick start, long settle */
+  --ease-reveal: cubic-bezier(0.3, 0, 0.1, 1);   /* the output uncovering */
+
+  /* Layers. */
+  --layer-box: 1;            /* the form box, above the output it moves over */
+
+  /* Responsive tokens: phone values here, changed at 30rem and 70rem below. */
+  --box-pad: var(--space-5); /* between the form and the box line */
   --plan-count: 1.875rem;    /* column for "3×" */
   --plan-offcut: 2.875rem;   /* column for the offcut length */
   --plan-gap: var(--space-3);
@@ -148,6 +162,12 @@
     --plan-gap: var(--space-5);
     --kerf-min: var(--line);
     --text-tick: var(--text-5);
+  }
+}
+
+@media (min-width: 70rem) {
+  :root {
+    --box-pad: calc(var(--space-8) + var(--space-2));
   }
 }
 
@@ -282,6 +302,62 @@ button {
   gap: var(--gap);
 }
 
+/* Before the first plan the form is a box in the middle, with the intro
+   over it; Plan cuts moves it into the left column (decision 46). The
+   JavaScript sets <body data-layout="centered|split">, and
+   data-layout-animate when the move should be seen. The page only sets the
+   --layout-* properties below; each block reads its own, so no rule reaches
+   into another block. Unset, they give the split layout.
+     --layout-box-line, --layout-box-fill   the box line and the tape behind it
+     --layout-intro                         display of the masthead intro
+     --layout-intro-opacity, -visibility    the intro fading out (wide only)
+     --layout-shift                         transform that puts the form in the middle
+     --layout-drop                          room under the dropped box
+     --layout-output                        visibility of the output column
+     --layout-reveal                        animation that uncovers the output
+     --layout-motion                        1 to animate, 0 to switch at once */
+.page[data-layout="centered"] {
+  --layout-box-line: var(--color-ink);
+  --layout-box-fill: var(--color-tape);
+  --layout-intro: block;
+}
+
+.page[data-layout-animate] {
+  --layout-motion: 1;
+}
+
+@media (min-width: 70rem) {
+  /* The intro keeps its place on the wordmark's line and fades out. */
+  .page {
+    --layout-intro: block;
+    --layout-intro-opacity: 0;
+    --layout-intro-visibility: hidden;
+  }
+
+  .page[data-layout="centered"] {
+    --layout-intro-opacity: 1;
+    --layout-intro-visibility: visible;
+    /* cqw is resolved on the form: a share of the workbench's width. */
+    --layout-shift: translate(calc(50cqw - var(--measure-form) / 2), var(--box-drop));
+    --layout-drop: calc(var(--box-drop) + var(--box-pad));
+    --layout-output: hidden;
+  }
+
+  .page[data-layout="split"][data-layout-animate] {
+    --layout-reveal: reveal-output;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page[data-layout-animate] {
+    --layout-motion: 0;
+  }
+
+  .page[data-layout="split"][data-layout-animate] {
+    --layout-reveal: none;
+  }
+}
+
 /* One column on a phone: the form first, the answer under the button that
    asks for it. */
 .workbench {
@@ -290,19 +366,38 @@ button {
   gap: var(--space-9);
   align-items: start;
   margin-bottom: var(--space-9);
+  /* A transform takes no room: keep the footer clear of the dropped box. */
+  padding-bottom: var(--layout-drop, 0);
 }
 
 @media (min-width: 70rem) {
   .workbench {
     grid-template-columns: minmax(0, var(--measure-form)) minmax(0, 1fr);
+    container-type: inline-size;
   }
 }
 
+/* The box is an outline and a shadow: neither takes room, so the form has
+   the same size in both layouts and only its place changes. The shadow lays
+   tape behind the box, so the output never shows through it on the way.
+   The line stays while the box moves, then fades. */
 .planner {
   --gap: var(--space-7);
+  position: relative;
+  z-index: var(--layer-box);
   /* Also holds between 30rem and 70rem, where the column is the full page
      wide and the inputs would stretch out of all proportion. */
   max-width: var(--measure-form);
+  transform: var(--layout-shift, none);
+  outline: var(--line-heavy) solid var(--layout-box-line, transparent);
+  outline-offset: var(--box-pad);
+  box-shadow: 0 0 0 var(--box-pad) var(--layout-box-fill, transparent);
+  transition:
+    transform calc(var(--duration-move) * var(--layout-motion, 0)) var(--ease-move),
+    outline-color calc(var(--duration-move) * 0.4 * var(--layout-motion, 0)) linear
+      calc(var(--duration-move) * 0.6 * var(--layout-motion, 0)),
+    box-shadow calc(var(--duration-move) * 0.4 * var(--layout-motion, 0)) linear
+      calc(var(--duration-move) * 0.6 * var(--layout-motion, 0));
 }
 
 .planner__group {
@@ -320,8 +415,17 @@ button {
   gap: 0 var(--space-7);
 }
 
+/* Uncovered from the left, a little after the box starts to move. */
 .output {
   min-width: 0;
+  visibility: var(--layout-output, visible);
+  animation: var(--layout-reveal, none) var(--duration-move) var(--ease-reveal)
+    calc(var(--duration-move) * 0.45) backwards;
+}
+
+@keyframes reveal-output {
+  from { clip-path: inset(0 100% 0 0); }
+  to   { clip-path: inset(0); }
 }
 
 .results {
@@ -384,7 +488,9 @@ button {
 /* --- Masthead ----------------------------------------------------------- */
 
 .masthead {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: var(--space-6);
@@ -396,6 +502,42 @@ button {
   font-size: var(--text-9);
   font-weight: var(--weight-bold);
   line-height: var(--leading-flat);
+}
+
+/* The empty state: on its own line under the wordmark on a phone, centered
+   on the wordmark's line over the box from 70rem. See .page for --layout-*. */
+.masthead__intro {
+  display: var(--layout-intro, none);
+  flex-basis: 100%;
+  text-align: center;
+  opacity: var(--layout-intro-opacity, 1);
+  visibility: var(--layout-intro-visibility, visible);
+  transition:
+    opacity calc(var(--duration-move) * 0.25 * var(--layout-motion, 0)) linear,
+    visibility calc(var(--duration-move) * 0.25 * var(--layout-motion, 0)) linear;
+}
+
+.masthead__title {
+  max-width: none;
+  margin-bottom: var(--space-3);
+  text-wrap: balance;
+}
+
+.masthead__help {
+  max-width: var(--measure-intro);
+  margin-inline: auto;
+  text-wrap: balance;
+}
+
+@media (min-width: 70rem) {
+  /* Out of the flow, so it fading out moves nothing. */
+  .masthead__intro {
+    position: absolute;
+    inset: 0 0 auto;
+    /* Wraps before it can run over the wordmark at the narrow end. */
+    padding-inline: var(--space-intro-side);
+    pointer-events: none;
+  }
 }
 
 /* --- Field: a label above its input ------------------------------------- */

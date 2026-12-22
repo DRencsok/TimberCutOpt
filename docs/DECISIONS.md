@@ -556,3 +556,19 @@ So the weak bound did not come from the piece symmetry. It comes from the model 
 - Stock quantity limits per section and length (#3). Rejected: this is the merchant's inventory data. The person planning a job doesn't have it and won't type it in. It only pays off when the stock data comes from a supplier automatically.
 
 **Trade-off:** When a section isn't sold in every length, the user has to pick only the lengths that all sections come in, or run the CLI once per section with a different `--stock`. The plan can then use slightly more timber than necessary, but it never asks for a board that doesn't exist. If supplier stock data ever becomes available, per-section stock can come back without changing the solvers, because the core already gives every `StockLength` a `section`. The unused `quantity` field was removed and would come back with #3.
+## 46. The form waits in the middle until the first plan, then stays on the left
+**Context:** On a first visit the right column only held an empty-state message, and the form sat squeezed into the left edge of a mostly empty page (#69). The design (made in Claude Design, checked in a throwaway prototype) puts the form in a box in the middle, with the intro text above it, and moves it to the left column when Plan cuts is clicked.
+
+**Decision:**
+- `<body data-layout="centered|split">`. The JavaScript sets `split` once Plan cuts passes its checks; a failed check keeps the box in the middle. Nothing sets it back to `centered`: only a reload does, through Reset all (#68), which clears the saved cut list and plan.
+- From 70rem the form always sits in the left grid column. While centered, a transform pushes it to the middle (`50cqw` of the workbench). The move is a CSS transition of that transform, 800 ms; the box line fades after 60 % of it, and the output is uncovered from the left (`clip-path`) from 45 %. Under 70rem nothing moves: the box and the intro show, then go.
+- The animation runs only when `data-layout-animate` is set, which only Plan cuts sets. A saved plan on page load starts in `split` without it, so it shows at once. `prefers-reduced-motion` switches at once too.
+- The intro replaces `#state-empty`. It lives in the masthead, on the wordmark's line, and fades out on `split`.
+- The page sets `--layout-*` custom properties for each layout; the form, the output and the intro each read their own. No selector reaches into another block (the rules at the top of `styles.css`).
+
+**Alternatives:**
+- Go back to the middle whenever the cut list is emptied, or when a request fails before any plan exists. Rejected: the box would jump back and forth, and the error states need the right column.
+- A View Transition (`document.startViewTransition`). Rejected after the prototype: the transform is a plain CSS transition on one attribute, needs no fallback in the JavaScript, and gives control over each part's timing.
+- Selectors such as `.page[data-layout="centered"] .planner`. Rejected: they reach from the page into other blocks.
+
+**Trade-off:** The dropped box takes no room, so the workbench reserves `--box-drop` plus the box padding while centered. `--box-drop` is fixed and assumes the intro fits in two lines at 70rem and wider.
