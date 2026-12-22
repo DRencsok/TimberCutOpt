@@ -15,3 +15,5 @@ api/staticfiles/
 scratch.js
 media/
 docs/brand/README.md
+.impeccable/
+PRODUCT.md
