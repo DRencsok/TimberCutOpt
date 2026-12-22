@@ -563,6 +563,7 @@ planForm.addEventListener("submit", async (event) => {
   if (errors.length > 0) {
     return;
   }
+  splitLayout({ animate: true });
   const solver = planForm.elements.solver.value;
 
   const requestBody = {
@@ -579,8 +580,10 @@ planForm.addEventListener("submit", async (event) => {
     requestBody.time_limit = 10;
     solvingTimer = solvingCountdown();
   } else {
-    requestState = "solving";
-    syncPlanButton();
+    // Quick has no time limit to count towards: no counter, no bar.
+    solveCounter.textContent = "";
+    solveProgress.hidden = true;
+    setRequestState("solving");
   }
 
   checkServerAwake().then((awake) => {
@@ -659,9 +662,17 @@ syncSolverNote();
 
 const savedResult = loadResult();
 if (savedResult) {
+  splitLayout({ animate: false });
   renderResult(savedResult);
 } else {
   setRequestState("empty");
+}
+
+// Layout *************************************************
+function splitLayout({ animate }) {
+  if (document.body.dataset.layout === "split") return;
+  if (animate) document.body.dataset.layoutAnimate = "";
+  document.body.dataset.layout = "split";
 }
 
 // State handling *****************************************
@@ -694,6 +705,7 @@ function retryAfterCountdown(time) {
 
 function solvingCountdown() {
   let seconds = 0;
+  solveProgress.hidden = false;
   solveCounter.textContent = `${seconds} of 10 seconds.`;
   solveProgress.value = seconds;
   setRequestState("solving");
