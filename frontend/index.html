@@ -31,11 +31,11 @@
       #plan-sections         holds one block per section
       #shopping-body         <tbody> of the shopping list
       #total-boards, #total-bought, #total-used, #total-waste
-      #state-empty           data-state="empty"         nothing entered yet
       #state-waking          data-state="waking"        waking the server
       #state-solving         data-state="solving"
       #solve-counter         "6 of 10 seconds." or "Finishing…"
-      #solve-progress        <progress>; set .value (and .max) in seconds
+      #solve-progress        <progress>; set .value (and .max) in seconds;
+                             hidden for Quick
       #state-no-plan         data-state="no-plan"
       #no-plan-message       the message from the API
       #state-rate-limit      data-state="rate-limit"
@@ -58,8 +58,13 @@
       #stack-under-template       the edge of one board under the top one
 
   DATA ATTRIBUTES
+      data-layout="centered|split"  on <body>: the form as a box in the middle
+                              before the first plan, or in the left column
+                              (decision 46). Never set back to centered.
+      data-layout-animate     on <body>, empty: set it with data-layout="split"
+                              to see the move; leave it off to switch at once
       data-state="..."        the blocks of #output, see above
-      data-action="add-piece"     two buttons: under the list and in #state-empty
+      data-action="add-piece"     the button under the list
       data-action="load-example"
       data-action="remove-piece"  one per row
       data-action="add-stock"
@@ -115,10 +120,15 @@
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="main.js"></script>
 </head>
-<body class="page">
+<body class="page" data-layout="centered">
 
   <header class="masthead">
     <h1 class="masthead__brand">TimberCut</h1>
+    <!-- The empty state. Shown while the form is in the middle (decision 46). -->
+    <div class="masthead__intro">
+      <h2 class="statement masthead__title">Add your first piece and click Plan cuts to see what to buy.</h2>
+      <p class="masthead__help">Enter the pieces you need and the stock lengths your yard sells. TimberCut shows which boards to buy and how to cut them, with as little waste as possible.</p>
+    </div>
   </header>
 
   <main class="workbench">
@@ -331,12 +341,6 @@
         </div>
       </section>
 
-
-      <section class="state column ruled" id="state-empty" data-state="empty" hidden>
-        <h2 class="statement">Add your first piece and click Plan cuts to see what to buy.</h2>
-        <button class="button" type="button" data-action="add-piece">Add piece</button>
-        <p class="state__help">Enter the pieces you need and the stock lengths your yard sells. TimberCut shows which boards to buy and how to cut them, with as little waste as possible.</p>
-      </section>
 
       <section class="state column ruled" id="state-waking" data-state="waking" role="status" hidden>
         <h2 class="statement">Waking the server.</h2>
