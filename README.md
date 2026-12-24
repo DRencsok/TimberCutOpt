@@ -55,6 +55,9 @@ sells, then choose Quick (greedy, instant) or Thorough (CP-SAT, up to 10 s) and 
 cuts. Each board is drawn to scale with its pieces, saw cuts and offcut, grouped by section.
 Under the boards is a list of what to buy and how much of it ends up as waste.
 
+Download the shopping list and the cut plan as CSV, or print the page (or save it as PDF): the
+shopping list comes on the first page, for the timber yard, and the boards start on the second.
+
 The frontend has no framework and no build step. It's a static site that calls the same API
 described below.
 
@@ -147,6 +150,23 @@ uv sync
 uv run pytest
 uv run cutopt solve examples/shed.csv
 ```
+
+To run the web app, start the API:
+
+```bash
+export DJANGO_DEBUG=True
+export DJANGO_CORS_ALLOWED_ORIGINS="http://localhost:3000,http://127.0.0.1:3000"
+uv run python api/manage.py runserver
+```
+
+Then serve the frontend from a second terminal (needs Node.js) and open http://localhost:3000:
+
+```bash
+npx serve frontend
+```
+
+The API only answers pages from the addresses in `DJANGO_CORS_ALLOWED_ORIGINS`, so change it if
+the frontend runs on another port.
 
 ## REST API
 

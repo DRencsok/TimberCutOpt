@@ -1,9 +1,12 @@
 import { API_URL } from "./config.js";
-import { FIELDS, parseCsv, validateRecords } from "./csv.js";
+import { FIELDS, parseCsv, validateRecords, planToCsv, shoppingListToCsv} from "./csv.js";
 
 // Wake up call *******************************************
 const HEALTH_TIMEOUT_MS = 2000;
 let requestState = "idle";
+
+// Current plan **********************************************
+let currentResult = null;
 
 fetch(`${API_URL}/api/health/`).catch(() => {});
 
@@ -380,11 +383,12 @@ function groupIntoStacks(boards) {
 }
 
 // Result drawing *****************************************
-function renderResult({ boards, summary, shopping_list, kerf }) {
-  drawData(boards, kerf);
-  drawSummary(summary);
-  drawShoppingList(shopping_list);
+function renderResult(result) {
+  drawData(result.boards, result.kerf);
+  drawSummary(result.summary);
+  drawShoppingList(result.shopping_list);
   setRequestState("results");
+  currentResult = result;
 }
 
 function drawData(boards, kerf) {
@@ -508,6 +512,9 @@ const actions = {
   "remove-piece": (button) => removeRow(button.closest("[data-piece-row]")),
   "load-example": () => loadExample(),
   "add-stock": () => addChip(),
+  "export-plan": () => downloadCsv("cut-plan.csv", planToCsv(currentResult.boards)),
+  "export-shopping": () => downloadCsv("shopping-list.csv", shoppingListToCsv(currentResult.shopping_list)),
+  "print-plan": () => window.print(),
 };
 
 document.addEventListener("click", (event) => {
@@ -539,16 +546,12 @@ chipLength.addEventListener("keydown", (event) => {
 
 stockLengthList.addEventListener("change", syncStockControls);
 
-// Start over: only the two keys this page writes, so nothing else stored
-// under the same address is lost.
 resetAll.addEventListener("click", () => {
   if (!confirm("Clear the cut list and the plan?")) return;
   try {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(RESULT_KEY);
-  } catch {
-    // Storage blocked: there is nothing saved to clear.
-  }
+  } catch {}
   location.reload();
 });
 
@@ -809,4 +812,15 @@ function clearErrors() {
   const invalidInputs = cutList.querySelectorAll("[aria-describedby]");
   invalidInputs.forEach((input) => clearFieldError(input));
   showInvalid([]);
+}
+
+// File download
+function downloadCsv(filename, text) {
+  const file = new Blob(["\uFEFF", text], { type: "text/csv;charset=utf-8" });
+  const fileURL = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = fileURL;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(fileURL);
 }
