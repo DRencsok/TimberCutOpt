@@ -55,6 +55,9 @@ sells, then choose Quick (greedy, instant) or Thorough (CP-SAT, up to 10 s) and 
 cuts. Each board is drawn to scale with its pieces, saw cuts and offcut, grouped by section.
 Under the boards is a list of what to buy and how much of it ends up as waste.
 
+Download the shopping list and the cut plan as CSV, or print the page (or save it as PDF): the
+shopping list comes on the first page, for the timber yard, and the boards start on the second.
+
 The frontend has no framework and no build step. It's a static site that calls the same API
 described below.
 

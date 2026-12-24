@@ -572,3 +572,20 @@ So the weak bound did not come from the piece symmetry. It comes from the model 
 - Selectors such as `.page[data-layout="centered"] .planner`. Rejected: they reach from the page into other blocks.
 
 **Trade-off:** The dropped box takes no room, so the workbench reserves `--box-drop` plus the box padding while centered. `--box-drop` is fixed and assumes the intro fits in two lines at 70rem and wider.
+
+## 47. The web app exports in the browser: CSV from JavaScript, PDF from the print page
+**Context:** The plan on screen has to reach a spreadsheet, the timber yard and the workshop (#20). The CLI already writes both CSV files (decision 44), but in Python. The browser has the whole result after `/api/solve/`.
+
+**Decision:**
+- **CSV:** `planToCsv` and `shoppingListToCsv` in `frontend/csv.js` build the text from the last result, kept in `currentResult`, and the page saves it through a `Blob`. Columns, row order and quoting match decision 44, including the BOM for Excel.
+- **PDF:** a `@media print` block in `styles.css`, and the browser's own "Save as PDF". The form, masthead, footer and buttons are hidden.
+- **Printed pages:** the shopping list and totals are on the first page, for the timber yard. The cutting diagram starts on the second, for the workshop. On screen the shopping list stays below the diagram.
+- A section stays on one page if it fits; if not, it splits between stacks, never through a board. The plan prints as a table with the tape as its header, because browsers repeat a table's header on every page.
+
+**Alternatives:**
+- An API endpoint that turns a plan into CSV. Rejected: the browser would send back data it just received, the API would have to validate it, and a download could wait for a sleeping server.
+- CSV text inside the `/api/solve/` response. Rejected: it keeps one CSV writer, but every solve would carry text that most users never download.
+- Read the values from the page. Rejected: the diagram groups identical boards into stacks and sorts them, so the board order is lost, and any change to the look could break the export.
+- A PDF library. Rejected: a dependency, and a second drawing of every board to maintain.
+
+**Trade-off:** The CSV format is written twice, in `csv.js` and in `src/cutopt/io.py`, and no test compares them, so a change to one must be made in the other. Even a small plan prints on two pages.

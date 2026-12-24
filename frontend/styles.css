@@ -1085,6 +1085,14 @@ button {
   font-weight: var(--weight-semibold);
 }
 
+/* --- Results actions: the export buttons ----------------------------------- */
+
+.results__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
 /* --- State blocks ---------------------------------------------------------- */
 
 .state {
@@ -1181,4 +1189,46 @@ button {
    shows and hides. */
 [hidden] {
   display: none;
+}
+
+@media print {
+  .results__actions,
+  .masthead,
+  .planner,
+  .footer {
+    display:none;
+  }
+  .plan {
+    /* A table, because browsers repeat a table's header on every page.
+       gap does not work in a table, so margins space the rows instead. */
+    display: table;
+    width: 100%;
+    order: 1;
+    break-before: page;
+    print-color-adjust: exact;
+  }
+  .plan__head {
+    display: table-header-group;
+    break-inside: avoid;
+  }
+  .plan__sections {
+    display: table-row-group;
+  }
+  .plan__head .plan__row {
+    margin-bottom: var(--space-4);
+  }
+  .plan__section {
+    margin-bottom: var(--space-7);
+  }
+  .plan__row,
+  .plan__section,
+  .ledger {
+    break-inside: avoid;
+  }
+  .heading--sub {
+    break-after: avoid;
+  }
+  .page {
+    background: none;
+  }
 }

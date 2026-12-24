@@ -514,6 +514,7 @@ const actions = {
   "add-stock": () => addChip(),
   "export-plan": () => downloadCsv("cut-plan.csv", planToCsv(currentResult.boards)),
   "export-shopping": () => downloadCsv("shopping-list.csv", shoppingListToCsv(currentResult.shopping_list)),
+  "print-plan": () => window.print(),
 };
 
 document.addEventListener("click", (event) => {

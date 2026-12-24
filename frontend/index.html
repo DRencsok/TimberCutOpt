@@ -72,6 +72,9 @@
       data-action="remove-piece"  one per row
       data-action="add-stock"
       data-action="plan-again"    in #state-server-error
+      data-action="export-shopping"  under the results: shopping list CSV
+      data-action="export-plan"      under the results: cut plan CSV
+      data-action="print-plan"       under the results: opens the print window
       data-piece-row              on each cut list <li>
       data-error-for="label|length|quantity|section"
                                   message slots in each row, hidden
@@ -254,11 +257,14 @@
 
           <!-- The tape. Plain elements: one tick per 100 mm and one more for
                the end. Every 5th and 10th tick is taller (nth-child in the
-               CSS), and every 10th carries its label. -->
-          <div class="plan__row">
-            <div class="ruler" id="ruler" aria-hidden="true">
+               CSS), and every 10th carries its label. The wrapper is for
+               print, where it repeats the tape on every page. -->
+          <div class="plan__head">
+            <div class="plan__row">
+              <div class="ruler" id="ruler" aria-hidden="true">
+              </div>
+              <span class="label plan__offcut-head">Offcut</span>
             </div>
-            <span class="label plan__offcut-head">Offcut</span>
           </div>
 
           <div class="plan__sections column" id="plan-sections">
@@ -342,8 +348,12 @@
               <tr><th class="table__cell table__cell--head table__cell--strong" scope="row">Waste</th><td class="table__cell table__cell--num table__cell--strong" id="total-waste"></td></tr>
             </tbody>
           </table>
-          <button class="button button--quiet" type="button" data-action="export-plan">Cut plan CSV</button>
+        </div>
+
+        <div class="results__actions">
           <button class="button button--quiet" type="button" data-action="export-shopping">Shopping list CSV</button>
+          <button class="button button--quiet" type="button" data-action="export-plan">Cut plan CSV</button>
+          <button class="button button--quiet" type="button" data-action="print-plan">Print / PDF</button>
         </div>
       </section>
 
