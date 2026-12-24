@@ -148,6 +148,23 @@ uv run pytest
 uv run cutopt solve examples/shed.csv
 ```
 
+To run the web app, start the API:
+
+```bash
+export DJANGO_DEBUG=True
+export DJANGO_CORS_ALLOWED_ORIGINS="http://localhost:3000,http://127.0.0.1:3000"
+uv run python api/manage.py runserver
+```
+
+Then serve the frontend from a second terminal (needs Node.js) and open http://localhost:3000:
+
+```bash
+npx serve frontend
+```
+
+The API only answers pages from the addresses in `DJANGO_CORS_ALLOWED_ORIGINS`, so change it if
+the frontend runs on another port.
+
 ## REST API
 
 `POST /api/solve/` takes the same cut list as JSON and returns the boards, the shopping list

@@ -55,6 +55,50 @@ export function parseCsv(text) {
   return records;
 }
 
+// Must match the CSV format of the CLI, src/cutopt/io.py (decision 44).
+const PLAN_COLUMNS = [
+  "board",
+  "section",
+  "stock_length",
+  "label",
+  "length",
+  "offcut",
+];
+const SHOPPING_LIST_COLUMNS = ["section", "length", "quantity"];
+
+function toCell(value) {
+  const text = String(value ?? "");
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+function toCsv(columns, rows) {
+  const lines = [
+    columns,
+    ...rows.map((row) => columns.map((column) => row[column])),
+  ];
+  return lines.map((cells) => cells.map(toCell).join(",") + "\r\n").join("");
+}
+
+export function planToCsv(boards) {
+  const rows = [];
+  for (const [boardIndex, board] of boards.entries()) {
+    for (const [cutIndex, cut] of board.cuts.entries()) {
+      rows.push({
+        board: boardIndex + 1,
+        section: board.section,
+        stock_length: board.stock_length,
+        label: cut.label,
+        length: cut.length,
+        offcut: cutIndex === 0 ? board.offcut : "",
+      });
+    }
+  }
+  return toCsv(PLAN_COLUMNS, rows);
+}
+
+export function shoppingListToCsv(shoppingList) {
+  return toCsv(SHOPPING_LIST_COLUMNS, shoppingList);
+}
 
 export function validateRecords([header, ...rows], maxRows) {
   const columns = header?.cells.map((name) => name.trim()) ?? [];
