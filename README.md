@@ -250,6 +250,10 @@ CP-SAT wastes less at every size, and the gap is biggest on small jobs (4.2 % vs
 needing one board fewer. On a large job it barely matters: from 100 pieces up, greedy is within
 0.1 points.
 
+The diamonds are one whole job, `examples/garden_house.csv`: 110 pieces, but in four sections.
+Each section is solved separately and the biggest has 62 pieces, so CP-SAT still pays off: 3.9 %
+waste vs 6.6 %, or 6 m less timber to buy. CP-SAT's plan can differ a little between runs.
+
 ![Runtime: Greedy vs CP-SAT](benchmarks/results/runtime.png)
 
 Greedy takes under 25 ms even at 500 pieces. CP-SAT usually solves small problems in under 1 s, but

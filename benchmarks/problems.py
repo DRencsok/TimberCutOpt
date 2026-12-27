@@ -6,6 +6,7 @@ from cutopt.models import Piece, Problem, StockLength
 
 STOCK = (2400, 3600, 4800, 6000)
 SHED_CSV = Path(__file__).parent.parent / "examples" / "shed.csv"
+GARDEN_HOUSE_CSV = Path(__file__).parent.parent / "examples" / "garden_house.csv"
 
 
 def make_problem(pieces, stocks=STOCK, kerf=3, section="47x100 C24"):
@@ -23,6 +24,12 @@ def make_problem(pieces, stocks=STOCK, kerf=3, section="47x100 C24"):
 def _shed() -> Problem:
     """Load examples/shed.csv the same way the CLI does."""
     pieces = read_cut_list(SHED_CSV)
+    return Problem.with_stock_lengths(pieces, STOCK, kerf=3)
+
+
+def garden_house() -> Problem:
+    """Load examples/garden_house.csv, a whole job with 110 pieces in four sections."""
+    pieces = read_cut_list(GARDEN_HOUSE_CSV)
     return Problem.with_stock_lengths(pieces, STOCK, kerf=3)
 
 
