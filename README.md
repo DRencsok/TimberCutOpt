@@ -110,6 +110,14 @@ $ cutopt solve examples/shed.csv
 `--solver cp_sat` switches to the exact solver. It stops after 10 s by default (change it with
 `--time-limit`) and returns the best plan found so far. `cutopt solve --help` lists all options.
 
+`examples/garden_house.csv` is a bigger job, 110 pieces in four sections, where the exact solver
+pays off:
+
+| Solver | Boards | Timber bought | Waste |
+|---|---|---|---|
+| `greedy` | 38 | 214.8 m | 14.11 m, 6.6% |
+| `cp_sat` | 37 | 210.0 m | 9.31 m, 4.4% |
+
 To open the results in a spreadsheet, save them as CSV with `--plan-csv`, `--shopping-csv` or
 both:
 
