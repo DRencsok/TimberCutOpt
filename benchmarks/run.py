@@ -2,7 +2,7 @@ from functools import partial
 from pathlib import Path
 
 import pandas as pd
-from problems import hardcoded_problems, random_problem
+from problems import garden_house, hardcoded_problems, random_problem
 from timing import timer
 
 from cutopt.cp_sat import cp_sat
@@ -47,6 +47,13 @@ def save(rows, filename):
     df.to_csv(RESULTS_DIR / filename, index=False)
 
 
+def run_garden_house():
+    """One whole job, shown next to the random problems in the waste chart."""
+    problem = garden_house()
+    size = sum(piece.quantity for piece in problem.pieces)
+    save(solve_all(problem, {"size": size}), "garden_house.csv")
+
+
 def main():
     # Pipeline check: answers are known, so check these first
     rows = []
@@ -61,6 +68,8 @@ def main():
             problem = random_problem(size, seed)
             rows.extend(solve_all(problem, {"size": size, "seed": seed}))
     save(rows, "results.csv")
+
+    run_garden_house()
 
 
 if __name__ == "__main__":

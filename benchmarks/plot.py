@@ -8,6 +8,7 @@ RESULTS = Path(__file__).parent / "results"
 
 # Load data
 df = pd.read_csv(RESULTS / "results.csv")
+garden_house = pd.read_csv(RESULTS / "garden_house.csv").set_index("solver")
 
 summary = df.groupby(["size", "solver"])[["waste_percent", "runtime_s"]].median().reset_index()
 
@@ -26,6 +27,16 @@ sizes = summary["size"].unique()
 for name in unique:
     rows = summary[summary["solver"] == name]
     ax_waste.plot(rows["size"], rows["waste_percent"], marker="o", label=solvers[name])
+
+# The garden house is one real job, so it gets its own points instead of joining the lines
+for name, color in zip(unique, ["C0", "C1"], strict=True):
+    size, waste = garden_house.loc[name, ["size", "waste_percent"]]
+    ax_waste.plot(
+        size, waste, "D", color=color, markersize=8, label=f"{solvers[name]}, garden house"
+    )
+    ax_waste.annotate(
+        f"{waste:.1f} %", (size, waste), xytext=(9, 0), textcoords="offset points", va="center"
+    )
 
 ax_waste.legend()
 ax_waste.set_xlabel("Problem size (pieces)")
