@@ -235,8 +235,8 @@ immutable so one solver can't change the problem for the other. The full decisio
 
 ### Known limitations
 
-- Stock supply is assumed unlimited. Quantity limits aren't enforced yet.
-- The same stock lengths apply to every section in a cut list.
+- Stock supply is assumed unlimited, and the same stock lengths apply to every section in a
+  cut list. Both are deliberate: see decision 45 in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Results: greedy vs CP-SAT
 
@@ -316,6 +316,5 @@ Dockerfile       production image for the API (gunicorn + WhiteNoise)
 
 ## Roadmap
 
-- User accounts, so cut lists and plans can be saved
-- Stock quantity limits and different stock lengths per section
+- User accounts, so cut lists and plans can be saved across devices
 - 2D sheet goods (plywood/OSB panels)
