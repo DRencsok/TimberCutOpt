@@ -17,3 +17,6 @@ media/
 docs/brand/README.md
 .impeccable/
 PRODUCT.md
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
+.claude/settings.local.json
